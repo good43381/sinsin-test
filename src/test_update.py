@@ -264,9 +264,10 @@ class Data(unittest.TestCase):
         self.assertFalse(ctx["_up_load_cache"](self.cache))                 # none yet
         self.assertTrue(ctx["_up_save_cache"](data_doc(1),self.cache))
         self.assertFalse(ctx["_up_load_cache"](self.cache))                 # not newer than built-in
-        self.assertTrue(ctx["_up_save_cache"](data_doc(5),self.cache))
+        newer=ctx["_DI_DATA_VERSION"]+1
+        self.assertTrue(ctx["_up_save_cache"](data_doc(newer),self.cache))
         self.assertTrue(ctx["_up_load_cache"](self.cache))
-        self.assertEqual((ctx["_DI_DATA_VERSION"],ctx["_DI_DATA_SOURCE"]),(5,"저장본"))
+        self.assertEqual((ctx["_DI_DATA_VERSION"],ctx["_DI_DATA_SOURCE"]),(newer,"저장본"))
         self.assertEqual(ctx["_DI_MODELS"][-1]["name"],"시험 모델 X1")
         pathlib.Path(self.cache).write_text("{broken",encoding="utf-8")
         ctx["_di_use"](ctx["_DI_BUILTIN"],"내장")
