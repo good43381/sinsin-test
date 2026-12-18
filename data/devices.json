@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "data_version": 3,
+  "data_version": 4,
   "min_app": 7,
   "updated": "2026-12-18",
   "brands": {
@@ -39,6 +39,22 @@
       "bios": [["BIOSVersion", "5.6.5"], ["BIOSReleaseDate", "01/15/2019"]],
       "note": "실측 장비: Windows 10 Enterprise 2016 LTSB, 1024×768, COM 6개, EETI 터치 0EEF:0001, 영수증 프린터 드라이버 없음. 드라이버 목록의 J100 터치 드라이버도 eGalaxTouch(EETI). 지금 판매 모델 페이지에는 없는 이전 모델",
       "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 모델명은 사용자 확인 (2026-12-18: 실측 장비는 J100); 드라이버 https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "키오스크",
+      "kind": "키오스크",
+      "cpu": ["J4125"],
+      "cpu_label": "Celeron J4125",
+      "screen": "세로 1080×1920",
+      "res": [[1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "OEM"], ["SystemProductName", "Default string"], ["SystemVersion", "1.0"], ["BaseBoardManufacturer", "OEM"], ["BaseBoardProduct", "Default string"], ["BIOSVendor", "American Megatrends Inc."], ["BIOSReleaseDate", "04/11/2023"]],
+      "bios": [["BIOSVersion", "1.0"], ["BIOSReleaseDate", "04/11/2023"]],
+      "verdict": "사용자 실측: 빅솔론 키오스크 (모델명 미확인)",
+      "note": "실측 장비: 본체·보드 정보가 OEM / Default string인 일반 보드라 BIOS 날짜(04/11/2023)까지 맞아야 확인. Windows 10 Enterprise LTSC 2019, 세로 1080×1920, COM 6개, ACDC 터치 32D7:0001. BIOS가 업데이트되면 후보로만 나옴",
+      "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 '빅솔론 키오스크'"
     }
   ]
 }
