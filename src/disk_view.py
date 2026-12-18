@@ -9,6 +9,35 @@ import ctypes as _ds_ct
 import time as _ds_time
 import threading as _ds_thr
 import tkinter as _ds_tk
+
+# v8 (2026-12-18): one 32-bit exe for every PC. On 64-bit Windows it runs under WOW64, where
+# C:\Windows\System32 is shown as SysWOW64 unless redirection is turned off for the scanning thread.
+def _ds_wow64():
+    """True when this 32-bit process runs on 64-bit Windows."""
+    if _ds_ct.sizeof(_ds_ct.c_void_p)!=4 or _ds_os.name!="nt":return False
+    try:
+        k=_ds_ct.windll.kernel32
+        flag=_ds_ct.c_int(0)
+        return bool(k.IsWow64Process(_ds_ct.c_void_p(k.GetCurrentProcess()),_ds_ct.byref(flag))) and bool(flag.value)
+    except Exception:return False
+
+def _ds_os_bits():
+    """Windows bitness (64 or 32), not this program's."""
+    return 64 if _ds_ct.sizeof(_ds_ct.c_void_p)==8 or _ds_wow64() else 32
+
+def _ds_fsredir_off():
+    """Turn file system redirection off for the calling thread only. Returns a token for _ds_fsredir_on."""
+    if not _ds_wow64():return None
+    try:
+        old=_ds_ct.c_void_p()
+        if _ds_ct.windll.kernel32.Wow64DisableWow64FsRedirection(_ds_ct.byref(old)):return old
+    except Exception:pass
+    return None
+
+def _ds_fsredir_on(old):
+    if old is None:return
+    try:_ds_ct.windll.kernel32.Wow64RevertWow64FsRedirection(old)
+    except Exception:pass
 from tkinter import ttk as _ds_ttk
 from tkinter import messagebox as _ds_mb
 
@@ -160,6 +189,10 @@ class _DSScan:
         except OSError:pass
         # A visit event is followed by a finish event to accumulate child totals.
         # Keep no open directory handles when descending to the next directory.
+        redir=_ds_fsredir_off()
+        try:return self._walk(stat)
+        finally:_ds_fsredir_on(redir)
+    def _walk(self,stat):
         stack=[(self.root,self.path,False,0)]
         while stack:
             node,path,finish,level=stack.pop()

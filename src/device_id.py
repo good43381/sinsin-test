@@ -229,10 +229,13 @@ class _DI_DEVMODE(_tp_ct.Structure):
               ("dmMediaType",_tp_wt.DWORD),("dmDitherType",_tp_wt.DWORD),("dmReserved1",_tp_wt.DWORD),
               ("dmReserved2",_tp_wt.DWORD),("dmPanningWidth",_tp_wt.DWORD),("dmPanningHeight",_tp_wt.DWORD)]
 
+# v8: the 32-bit exe reads the 64-bit registry view on 64-bit Windows (KEY_WOW64_64KEY; ignored on 32-bit Windows).
+_DI_KEY_VIEW=0x0100
+
 def _di_reg_values(path):
     import winreg
     out={}
-    try:key=winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,path,0,winreg.KEY_READ)
+    try:key=winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,path,0,winreg.KEY_READ|_DI_KEY_VIEW)
     except OSError:return out
     try:
         i=0
@@ -248,7 +251,7 @@ def _di_printers():
     import winreg
     base=r"SYSTEM\CurrentControlSet\Control\Print\Printers"
     out=[]
-    try:key=winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,base,0,winreg.KEY_READ)
+    try:key=winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,base,0,winreg.KEY_READ|_DI_KEY_VIEW)
     except OSError:return out
     try:
         i=0
@@ -298,6 +301,8 @@ def _di_collect():
     product=nt.get("ProductName","")
     if build.isdigit() and int(build)>=22000:product=product.replace("Windows 10","Windows 11")
     info["os"]=" ".join(x for x in (product,nt.get("DisplayVersion",""),("빌드 "+build) if build else "") if x)
+    try:info["os"]=(info["os"]+" · " if info["os"] else "")+"%d비트"%_ds_os_bits()
+    except Exception:pass
     info["displays"]=part("화면",_di_displays) or []
     com=part("COM 포트",lambda:_di_reg_values(r"HARDWARE\DEVICEMAP\SERIALCOMM")) or {}
     info["com"]=sorted({v for v in com.values() if v.upper().startswith("COM")},key=lambda c:(len(c),c))

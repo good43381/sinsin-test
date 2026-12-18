@@ -202,11 +202,11 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v7"
+    assert app.version.cget("text")=="v8"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
-    assert "프로그램 v7" in foot and "장비 데이터 v%d (프로그램 내장"%base in foot, foot
+    assert "프로그램 v8" in foot and "장비 데이터 v%d (프로그램 내장"%base in foot, foot
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
     doc=_j.loads((HERE.parent/'src'/'fixture_devices_v2.json').read_text(encoding='utf-8'))
@@ -226,6 +226,14 @@ def verify(r):
     assert pump(r,lambda:dv.work is None,secs=2)
     assert len(dv.tables[3][1].get_children())==n
     print("PASS v7: versions shown, data update applied and judged again")
+    # v8: the startup check's outcome stays in the footer.
+    app.updater.result="09:05 확인: 프로그램 최신, 데이터 최신"
+    app.updater.notify()
+    assert dv.datainfo._whole.endswith(" · 09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
+    grab(r,'device_v8_footer')
+    app.updater.result=""
+    app.updater.notify()
+    print("PASS v8: startup check result in the footer")
     app.touch.start()
     pump(r)
     tr=app.touch.full

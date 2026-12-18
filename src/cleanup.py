@@ -263,7 +263,7 @@ def _cl_recycle(checked,hwnd,review):
         finish()
 
 def _cl_send_to_bin(base,selected,kind,days,hwnd):
-    if _ds_os.name!="nt" or _ds_ct.sizeof(_ds_ct.c_void_p)!=8:raise OSError("Windows 64비트에서 실행해 주세요.")
+    if _ds_os.name!="nt" or _ds_ct.sizeof(_ds_ct.c_void_p) not in (4,8):raise OSError("Windows에서 실행해 주세요.")
     checked=_cl_validate_selection(base,selected,kind,days)
     if not checked:return [],"파일이 변경되었거나 보호 대상이어서 모두 건너뛰었습니다."
     def review():

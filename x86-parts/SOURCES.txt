@@ -1,0 +1,27 @@
+# 32비트 빌드 부품 출처 (2026-12-18)
+- bin/python314.dll, vcruntime140.dll, *.pyd(_tkinter 제외), libcrypto-3/libssl-3/libffi-8: NuGet pythonx86 3.14.7 (python.org 공식 x86 패키지, api.nuget.org). PYTHON-LICENSE.txt 동봉.
+- bin/_tkinter.pyd, tcl86t.dll, tk86t.dll, zlib1.dll, tcl/(tcl8.6, tk8.6, tcl8): python-build-standalone 20260718 cpython-3.14.6 i686-pc-windows-msvc (공식 NuGet 패키지에 tkinter가 없어서). Tcl/Tk 8.6.14.
+- runw-x86-pyinstaller-6.22.2.exe: PyPI pyinstaller-6.22.2-py3-none-win32.whl의 bootloader/Windows-32bit-intel/runw.exe (64비트 v7은 6.22.2 runw.exe로 만들어짐, 섹션 해시로 확인).
+- python.org는 이 작업 환경에서 막혀 있음.
+
+## SHA256
+4c799bac33dbdc5dce206d2143de17e9fd77e7055888b64c68bab54fdaa3b10f  runw-x86-pyinstaller-6.22.2.exe
+f291965360cb7083912e14eea69cf85ec6404acaa8535bbd2e14de9dc7baaa65  bin/_bz2.pyd
+efc8812babf170fca3bf83871745b434ef26b0691d4d093da06a9f85ba55e6fb  bin/_ctypes.pyd
+aa52efa4600646e16797f80324d36b1b604b6459502425094499e5e1ab6c1538  bin/_decimal.pyd
+0579f9f2fd859a7704fea1046fe72151f846dcac59e97df846b119153b1ef94c  bin/_hashlib.pyd
+55a8c2defc8eac00642e83bf88d1af41dc559001cbcf81ea35f65850897047c1  bin/_lzma.pyd
+8a185de6b1cbf28c1058529f4ed84380135d1ed2242f4ec39c0056030308015c  bin/_socket.pyd
+d57d859a16b808feaf9090f40b0f26ba44ffdef1bbfd3de743ed27afc1d582fa  bin/_ssl.pyd
+5dc4da73750bd96cbb2f29d5c4967f3857058870ca3393e165dae35f8cd47033  bin/_tkinter.pyd
+90f537f5fa2bac8320a5aad31df120f67ee7e317ba4711c5382e40779ec164dd  bin/_zstd.pyd
+8d7a4fa1cf74d57d61ae20f1f4e2f80113b26c1215c685deaff7a5ce94a2dfbb  bin/libcrypto-3.dll
+b982741576a050860c3f3608c7b269dbd35ab296429192b8afa53f1f190069c0  bin/libffi-8.dll
+96e50d4afbf750bdddcc00eed995da9cbf09125248dbccf1eda17c4844950600  bin/libssl-3.dll
+ed877f7d28118244763c5e5dcfd8fde1e6842f226ca4c58f82df09cdc369cbac  bin/python314.dll
+496a6dc87c2c1dc5043d40715c6f9971be6047371677d24e4bbc58a44deb075c  bin/select.pyd
+417c97f42d7713d94d0d6acb7423accf5b107474a62996a109f39884cf651b03  bin/tcl86t.dll
+31a6a3e56ae776a05789cf30d48062eb1a5e6a12e5f2bb09f8d6bbaa37a53113  bin/tk86t.dll
+71404545461bfd37e3641fca4ea7c691764393aa610c18035c61c6ef4cac6204  bin/unicodedata.pyd
+2fa6efc053203460a23d3a25158f227d895d2dadc63acc1a372da97c3a4281c3  bin/vcruntime140.dll
+afed7ee53ac6a952985695e6cdfaf061181a2c11ee957869107db0cce4326ee6  bin/zlib1.dll

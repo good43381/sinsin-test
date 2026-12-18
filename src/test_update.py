@@ -1,4 +1,4 @@
-"""v7 updater: release check, download + SHA256, exe swap with rollback, restart, equipment data. Network and Windows mocked."""
+"""v7/v8 updater: release check, download + SHA256, exe swap with rollback, restart, equipment data. Network and Windows mocked."""
 import ctypes, hashlib, io, json, os, pathlib, shutil, ssl, tempfile, types, unittest, urllib.error
 import tkinter as tk
 from combine import combined, DATA
@@ -6,11 +6,14 @@ ctx={"__name__":"update_v7"}
 exec(compile(combined(),"sinsin_app.py","exec"),ctx)
 UPError=ctx["_UPError"]
 OWNER,REPO=ctx["_UP_OWNER"],ctx["_UP_REPO"]
-NEW=b"MZ"+b"new program "*1000
+def pe(machine,body):
+    """Smallest header the updater reads: MZ, e_lfanew at 0x3C, PE signature and machine."""
+    return b"MZ"+bytes(0x3A)+(0x40).to_bytes(4,"little")+b"PE\0\0"+machine.to_bytes(2,"little")+body
+NEW=pe(0x14C,b"new program "*1000)
 SHA=hashlib.sha256(NEW).hexdigest()
-URL="https://github.com/%s/%s/releases/download/v8/sinsin-test.exe"%(OWNER,REPO)
+URL="https://github.com/%s/%s/releases/download/v9/sinsin-test.exe"%(OWNER,REPO)
 
-def release(tag="v8",body=None,assets=None,**kw):
+def release(tag="v9",body=None,assets=None,**kw):
     rel=dict(tag_name=tag,draft=False,prerelease=False,html_url="https://github.com/%s/%s/releases/tag/%s"%(OWNER,REPO,tag),
              body="새 기능 설명\nSHA256: "+SHA if body is None else body,
              assets=[dict(name="sinsin-test.exe",size=len(NEW),browser_download_url=URL)] if assets is None else assets)
@@ -40,23 +43,23 @@ class Versions(unittest.TestCase):
         self.assertEqual(v("v7.1"),(7,1))
         self.assertIsNone(v("release-8"))
         self.assertIsNone(v(""))
-        self.assertEqual(ctx["_UP_VERSION"],7)
+        self.assertEqual(ctx["_UP_VERSION"],8)
 
 class Check(unittest.TestCase):
     def test_newer(self):
         info=ctx["_up_check"](api(release()))
         self.assertEqual(info["state"],"newer")
-        self.assertEqual((info["tag"],info["url"],info["size"],info["sha256"]),("v8",URL,len(NEW),SHA))
+        self.assertEqual((info["tag"],info["url"],info["size"],info["sha256"]),("v9",URL,len(NEW),SHA))
         self.assertEqual(info["notes"],["새 기능 설명"])
         self.assertTrue(info["page"].startswith("https://github.com/%s/%s/releases/"%(OWNER,REPO)))
     def test_same_or_older(self):
-        for tag in ("v7","7","v7.0","v6","v6.9"):
+        for tag in ("v8","8","v8.0","v7","v7.9"):
             self.assertEqual(ctx["_up_check"](api(release(tag)))["state"],"same",tag)
     def test_prerelease_ignored(self):
         self.assertEqual(ctx["_up_check"](api(release(prerelease=True)))["state"],"same")
     def test_asset_problems(self):
         with self.assertRaises(UPError):ctx["_up_check"](api(release(assets=[])))
-        bad=[dict(name="sinsin-test.exe",size=10,browser_download_url="https://github.com/someone/else/releases/download/v8/sinsin-test.exe")]
+        bad=[dict(name="sinsin-test.exe",size=10,browser_download_url="https://github.com/someone/else/releases/download/v9/sinsin-test.exe")]
         with self.assertRaisesRegex(UPError,"저장소"):ctx["_up_check"](api(release(assets=bad)))
         http=[dict(name="sinsin-test.exe",size=10,browser_download_url=URL.replace("https","http"))]
         with self.assertRaises(UPError):ctx["_up_check"](api(release(assets=http)))
@@ -331,14 +334,14 @@ class UI(unittest.TestCase):
         self.assertIn("v%d에서 v%d로"%(base,base+2),msg)
         self.assertIn("v%d (GitHub 최신"%(base+2),ctx["_up_data_label"]())
     def test_newer_program_asks_first(self):
-        self.run_check(data_doc(1),release("v8"),manual=False)
+        self.run_check(data_doc(1),release("v9"),manual=False)
         self.assertEqual([m[0] for m in self.msgs],["ask"])          # no answer yet = no install
-        self.assertIn("v8",self.msgs[0][2])
+        self.assertIn("v9",self.msgs[0][2])
         self.assertIn("새 기능 설명",self.msgs[0][2])
         self.assertEqual(self.changed,[])
         self.answer=True
         self.msgs.clear()
-        self.run_check(data_doc(1),release("v8"),manual=True)
+        self.run_check(data_doc(1),release("v9"),manual=True)
         self.assertEqual([m[0] for m in self.msgs],["ask","install"])
     def test_auto_offline_is_silent(self):
         off=UPError("인터넷에 연결할 수 없습니다.","offline")

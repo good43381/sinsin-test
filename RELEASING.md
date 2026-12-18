@@ -7,11 +7,14 @@ EXE를 다시 만들 필요가 없습니다. `data/devices.json`을 고치고 `d
 
 ## 프로그램이 바뀔 때
 
-1. `src/`를 고치고, `src/updater.py`의 `_UP_VERSION`을 1 올립니다(예: `7` → `8`).
+1. `src/`를 고치고, `src/updater.py`의 `_UP_VERSION`을 1 올립니다(예: `8` → `9`).
 2. 테스트: `cd src && xvfb-run -a python3 -m unittest discover -p "test_*.py"`
-3. 빌드: `python src/package.py <지금 최신 EXE> output/신신엠엔씨-테스트.exe`
-   - 출력된 SHA256을 `src/package.py`에 `V8="…"`처럼 추가하고, 입력 허용 목록에도 넣습니다(다음 빌드용).
-4. 릴리스 준비: `python tools/release.py output/신신엠엔씨-테스트.exe v8 "바뀐 점 한 줄" "두 번째 줄"`
+3. 빌드 (v8부터 32비트 한 파일, 32·64비트 PC 공용):
+   `python tools/build_x86.py <64비트 v7 EXE: v7-release/github/sinsin-test.exe> output/신신엠엔씨-테스트.exe`
+   - 64비트 v7 EXE에 지금 src를 넣은 뒤, 실행 부분을 `x86-parts/`의 32비트 부품으로 바꿉니다(출처는 x86-parts/SOURCES.txt).
+   - pefile이 있는 Python 3에서 실행합니다. 출력된 SHA256을 `src/package.py`에 `V9="…"`처럼 추가합니다.
+   - 64비트 EXE를 다시 올리지 마세요. 32비트 Windows PC는 64비트 파일로는 바뀌지 않고(업데이트가 거부), 실행도 안 됩니다.
+4. 릴리스 준비: `python tools/release.py output/신신엠엔씨-테스트.exe v9 "바뀐 점 한 줄" "두 번째 줄"`
    - EXE 안의 버전과 태그가 다르면 멈춥니다. 다르면 켤 때마다 같은 업데이트를 계속 묻게 되기 때문입니다.
    - `dist/sinsin-test.exe`와 `dist/release-notes.md`(맨 끝에 `SHA256: …` 줄)를 만듭니다.
 5. 올리기 (둘 중 하나)

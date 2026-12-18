@@ -142,7 +142,7 @@ class _CLExclusiveFile:
     """Open an existing file, reject sharing and reparse points, verify its
     actual pathname, ID and header, and use this same handle for disposition."""
     def __init__(self):
-        if _ds_os.name!="nt" or _ds_ct.sizeof(_ds_ct.c_void_p)!=8:raise OSError("Windows 64비트에서 실행해 주세요.")
+        if _ds_os.name!="nt" or _ds_ct.sizeof(_ds_ct.c_void_p) not in (4,8):raise OSError("Windows에서 실행해 주세요.")
         import msvcrt
         self.as_fd=msvcrt.open_osfhandle
         c=_ds_ct

@@ -57,6 +57,8 @@ V5="20843a97739c8fe99d93db3d9fcd895232547be9a56c010c71eed6c9d564bdf3"
 V6="49a7ab83169b0d37241aa36f3d180a94cb1b1a7b5c636b67b8ba91e14079eeae"
 # v7 (2026-12-18): GitHub updates (program from releases, equipment data from data/devices.json), built from the V6 exe.
 V7="44b4609e21c0150d5fcc3967071df2ff8cdc706e5d76664b0dd2ed5d33b54d6a"
+# v8 (2026-12-18): one 32-bit exe for every PC, built by tools/build_x86.py from the 64-bit v7 exe.
+V8="36383698d37265962ca8d8d617cfc09f8f8af48833fba2f6f170bc9a47bae382"
 BASE_NAME="신신엠앤씨_프린터_터치패널테스트_나무로고.exe"
 NAME="신신엠엔씨-테스트.exe"
 
@@ -96,7 +98,7 @@ def build(original,output):
     if original.resolve()==output.resolve() or output.exists() and original.samefile(output):
         raise ValueError("원본과 다른 출력 경로가 필요합니다.")
     old=original.read_bytes()
-    if hashlib.sha256(old).hexdigest() not in (PREVIOUS,EARLY,PREV2,RELEASE,V2,V3,V4,V5,V6,V7):
+    if hashlib.sha256(old).hexdigest() not in (PREVIOUS,EARLY,PREV2,RELEASE,V2,V3,V4,V5,V6,V7,V8):
         raise ValueError("이 배포본의 통합 EXE 또는 기존 나무 로고 버전의 실행 파일을 지정해 주세요.")
     start,tocpos,pyvers,pylib,entries=parse(old)
     prior=[r for r in entries if r[0]=="sinsin_touch_bootstrap"]

@@ -65,7 +65,7 @@ class _UIShell:
             root.bind("<Control-Key-"+str(i+1)+">",lambda ev,i=i:self.select(i))
         root.bind("<F5>",self.reload)
         root.after(110,self.touch.scan)
-        if self.updater.auto:root.after(1500,self.updater.start)
+        if self.updater.auto:root.after(300,self.updater.start)   # v8: check once right away at start
     def select(self,index):
         self.active=index
         for i,(button,line) in enumerate(self.buttons):

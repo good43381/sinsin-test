@@ -142,7 +142,8 @@ class _UIDevice:
         self.show_versions()
     def show_versions(self):
         text="프로그램 v%d · %s"%(_UP_VERSION,_up_data_label())
-        if self.updater and self.updater.work:text+=" · 확인 중…"
+        if self.updater and self.updater.work:text+=" · 업데이트 확인 중…"
+        elif self.updater and self.updater.result:text+=" · "+self.updater.result
         _ui_clip(self.datainfo,text)
         self.upbtn.configure(state="disabled" if self.updater and (self.updater.work or self.updater.busy) else "normal")
     def data_changed(self):

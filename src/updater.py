@@ -9,6 +9,7 @@ import json as _up_json
 import os as _up_os
 import re as _up_re
 import ssl as _up_ssl
+import struct as _up_struct
 import subprocess as _up_sp
 import sys as _up_sys
 import threading as _up_thr
@@ -18,11 +19,13 @@ import urllib.parse as _up_parse
 import urllib.request as _up_url
 from tkinter import messagebox as _up_mb
 
-_UP_VERSION=7                     # this program's version; a release tag v8 (or 8, v7.1) is newer
+_UP_VERSION=8                     # this program's version; a release tag v8 (or 8, v7.1) is newer
 _UP_OWNER="good43381"
 _UP_REPO="sinsin-test"
 _UP_BRANCH="main"
-_UP_ASSET="sinsin-test.exe"       # release asset name (ASCII; GitHub renames Korean file names)
+# v8 (2026-12-18): one 32-bit exe for every PC (64-bit Windows runs it too), so there is one asset.
+# A downloaded exe is still checked: a 64-bit exe is never put on 32-bit Windows.
+_UP_ASSET="sinsin-test.exe"   # release asset name (ASCII; GitHub renames Korean file names)
 _UP_API="https://api.github.com/repos/%s/%s/releases/latest"%(_UP_OWNER,_UP_REPO)
 _UP_DATA_URL="https://raw.githubusercontent.com/%s/%s/%s/data/devices.json"%(_UP_OWNER,_UP_REPO,_UP_BRANCH)
 _UP_PAGE="https://github.com/%s/%s/releases"%(_UP_OWNER,_UP_REPO)
@@ -34,6 +37,16 @@ _UP_EXE_MAX=200*1024*1024
 _UP_UA="sinsin-test-updater/%d"%_UP_VERSION
 _UP_TIMEOUT=6
 _UP_SHA_LINE=_up_re.compile(r"^[\s>*`-]*SHA-?256[\s*`]*[:=][\s*`]*([0-9A-Fa-f]{64})[\s*`]*$",_up_re.M)
+# Any hash line, also a stray "SHA256-x86:" one, is kept out of the notes shown to the user.
+_UP_ANY_SHA=_up_re.compile(r"^[\s>*`-]*SHA-?256(?:-?x86|-?x64)?[\s*`]*[:=][\s*`]*([0-9A-Fa-f]{64})[\s*`]*$",_up_re.M)
+_UP_MACHINES={0x14C:32,0x8664:64}   # IMAGE_FILE_MACHINE_I386, IMAGE_FILE_MACHINE_AMD64
+
+def _up_exe_bits(head):
+    """Bitness of a Windows exe from its first bytes, or None."""
+    if head[:2]!=b"MZ" or len(head)<64:return None
+    pe=_up_struct.unpack_from("<I",head,0x3C)[0]
+    if pe+6>len(head) or head[pe:pe+4]!=b"PE\0\0":return None
+    return _UP_MACHINES.get(_up_struct.unpack_from("<H",head,pe+4)[0])
 
 class _UPError(Exception):
     """Message is shown to the user as is. kind: 'offline', 'perm', 'hash', 'data', ..."""
@@ -186,7 +199,7 @@ def _up_check(fetch=None):
     sha=next(iter(found),"") or gh
     if not sha:raise _UPError("릴리스에 SHA256 값이 없어 업데이트하지 않습니다.","hash")
     if gh and gh!=sha:raise _UPError("릴리스 설명의 SHA256과 GitHub가 계산한 값이 달라 업데이트하지 않습니다.","hash")
-    notes=[l.strip() for l in body.splitlines() if l.strip() and not _UP_SHA_LINE.match(l)]
+    notes=[l.strip() for l in body.splitlines() if l.strip() and not _UP_ANY_SHA.match(l)]
     page=rel.get("html_url")
     if not isinstance(page,str) or not _up_host_ok(page,("github.com",),"/%s/%s/releases/"%(_UP_OWNER,_UP_REPO)):page=_UP_PAGE
     info.update(state="newer",url=url,size=size,sha256=sha,notes=[l[:120] for l in notes[:8]],page=page)
@@ -212,7 +225,7 @@ def _up_writable(exe):
     except OSError:
         return False
 
-def _up_install(info,exe,fetch=None,progress=None,fs=None):
+def _up_install(info,exe,fetch=None,progress=None,fs=None,os_bits=None):
     """Download to <exe>.new, check SHA256, then <exe> -> <exe>.old and <exe>.new -> <exe>.
     Returns the .old path. Any failure leaves <exe> as it was and raises _UPError."""
     fs=fs or _up_os
@@ -227,8 +240,12 @@ def _up_install(info,exe,fetch=None,progress=None,fs=None):
         if size!=info["size"]:raise _UPError("받은 파일 크기가 릴리스와 다릅니다. 다시 시도해 주세요.","hash")
         if sha!=info["sha256"]:
             raise _UPError("받은 파일의 SHA256 값이 릴리스에 적힌 값과 달라서 바꾸지 않았습니다.\n받은 값: "+sha,"hash")
-        with open(new,"rb") as f:
-            if f.read(2)!=b"MZ":raise _UPError("받은 파일이 Windows 실행 파일이 아닙니다.","hash")
+        with open(new,"rb") as f:head=f.read(4096)
+        if head[:2]!=b"MZ":raise _UPError("받은 파일이 Windows 실행 파일이 아닙니다.","hash")
+        bits=_up_exe_bits(head)
+        if bits is None:raise _UPError("받은 파일이 이 PC에서 실행할 수 있는 Windows 프로그램이 아니라서 바꾸지 않았습니다.","hash")
+        if bits>(os_bits or _ds_os_bits()):
+            raise _UPError("받은 파일은 64비트용이라 이 32비트 Windows에서는 실행되지 않습니다. 바꾸지 않았습니다.","hash")
     except BaseException:
         try:fs.remove(new)
         except OSError:pass
@@ -355,6 +372,7 @@ class _UPUpdater:
         self.asked=set()
         self.busy=False
         self.listeners=[]
+        self.result=""                  # v8: last check's outcome, shown in the 장비확인 footer
         if self.auto:
             try:_up_thr.Thread(target=_up_cleanup,args=(_up_target(),),daemon=True).start()
             except Exception:pass
@@ -385,8 +403,9 @@ class _UPUpdater:
         job,self.work=self.work,None
         out=job.value or {"release_error":_UPError(job.error or "확인하지 못했습니다.")}
         data_msg=self.apply_data(out)
-        self.notify()
         rel=out.get("release")
+        self.result=self.summary(out,rel)
+        self.notify()
         if rel and rel["state"]=="newer":
             self.offer(rel,data_msg)
         elif self.manual:
@@ -395,6 +414,16 @@ class _UPUpdater:
             else:lines.append("프로그램 업데이트를 확인하지 못했습니다.\n"+str(out.get("release_error")))
             lines.append(data_msg)
             _up_mb.showinfo("업데이트 확인","\n\n".join(lines),parent=self.root)
+    def summary(self,out,rel):
+        """One short footer note; offline stays a quiet note, never a popup."""
+        stamp=_up_time.strftime("%H:%M")
+        if not rel and "data" not in out:return "%s 확인: 인터넷 연결 안 됨"%stamp
+        parts=[]
+        if rel:parts.append("새 버전 %s 있음"%rel["tag"] if rel["state"]=="newer" else "프로그램 최신")
+        else:parts.append("프로그램 확인 못 함")
+        if "data" in out:parts.append("데이터 최신" if out["data"][0]["version"]<=_DI_DATA_VERSION else "데이터 확인됨")
+        else:parts.append("데이터 확인 못 함")
+        return "%s 확인: %s"%(stamp,", ".join(parts))
     def apply_data(self,out):
         if "data" in out:
             parsed,raw=out["data"]
