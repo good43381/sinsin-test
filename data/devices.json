@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "data_version": 5,
+  "data_version": 6,
   "min_app": 7,
   "updated": "2026-12-18",
   "brands": {
@@ -55,6 +55,22 @@
       "verdict": "사용자 실측: 빅솔론 K1 키오스크",
       "note": "실측 장비: 본체·보드 정보가 OEM / Default string인 일반 보드라 BIOS 날짜(04/11/2023)까지 맞아야 확인. Windows 10 Enterprise LTSC 2019, 세로 1080×1920, COM 6개, ACDC 터치 32D7:0001. BIOS가 업데이트되면 후보로만 나옴",
       "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 '빅솔론 키오스크', 모델명은 사용자 말 'K1키오스크'"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "K1 키오스크 (신버전)",
+      "kind": "키오스크",
+      "cpu": ["N100"],
+      "cpu_label": "Intel N100",
+      "screen": "세로 1080×1920",
+      "res": [[1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "Default string"], ["SystemProductName", "MiniPC"], ["SystemVersion", "Default string"], ["BaseBoardManufacturer", "Default string"], ["BaseBoardProduct", "Default string"], ["BIOSVendor", "American Megatrends International, LLC."], ["BIOSReleaseDate", "06/11/2025"]],
+      "bios": [["BIOSVersion", "5.27"], ["BIOSReleaseDate", "06/11/2025"]],
+      "verdict": "사용자 실측: 빅솔론 K1 키오스크 신버전",
+      "note": "실측 장비: 본체 모델 MiniPC, 나머지 본체·보드 정보는 Default string인 일반 보드라 BIOS 날짜(06/11/2025)까지 맞아야 확인. Windows 10 IoT Enterprise LTSC 2021, 세로 1080×1920, COM 6개, ACDC 터치 32D7:0001. BIOS 버전 5.27은 N-250과 같은 번호지만 본체 이름·CPU·날짜가 달라 섞이지 않음. BIOS가 업데이트되면 후보로만 나옴",
+      "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 '빅솔론 K1키오스크 신버전'"
     }
   ]
 }
