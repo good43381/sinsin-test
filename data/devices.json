@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "data_version": 6,
+  "data_version": 7,
   "min_app": 7,
   "updated": "2026-12-18",
   "brands": {
@@ -71,6 +71,21 @@
       "verdict": "사용자 실측: 빅솔론 K1 키오스크 신버전",
       "note": "실측 장비: 본체 모델 MiniPC, 나머지 본체·보드 정보는 Default string인 일반 보드라 BIOS 날짜(06/11/2025)까지 맞아야 확인. Windows 10 IoT Enterprise LTSC 2021, 세로 1080×1920, COM 6개, ACDC 터치 32D7:0001. BIOS 버전 5.27은 N-250과 같은 번호지만 본체 이름·CPU·날짜가 달라 섞이지 않음. BIOS가 업데이트되면 후보로만 나옴",
       "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 '빅솔론 K1키오스크 신버전'"
+    },
+    {
+      "maker": "J200",
+      "name": "(키오스크 버전)",
+      "kind": "키오스크",
+      "cpu": ["J1900"],
+      "cpu_label": "Celeron J1900",
+      "screen": "15\" 1024×768",
+      "res": [[1024, 768]],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "ADMB-9100P"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "ADMB-9100P"], ["BIOSVendor", "American Megatrends Inc."]],
+      "bios": [["BIOSVersion", "5.6.5"], ["BIOSReleaseDate", "09/23/2021"]],
+      "verdict": "사용자 실측: J200 키오스크 버전 (15인치)",
+      "note": "실측 장비: O.E.M / ADMB-9100P 보드, Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 터치는 조건에 안 넣음). J100과 CPU·BIOS 번호·화면이 같지만 보드 이름(J100은 EIBD-SGA)으로 구분. 제조사는 사용자가 아직 말하지 않아 제조사 칸에 J200을 두고 이름은 (키오스크 버전)",
+      "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 'J200기반 15인치 키오스크 J200', '키오스크 버전으로 해줘'"
     }
   ]
 }
