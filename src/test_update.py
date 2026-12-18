@@ -320,14 +320,15 @@ class UI(unittest.TestCase):
             self.root.update();time.sleep(.02)
         return up
     def test_manual_same_version_and_new_data(self):
-        self.run_check(data_doc(3),release("v7"))
+        base=ctx["_DI_DATA_VERSION"]
+        self.run_check(data_doc(base+2),release("v7"))
         self.assertEqual(self.changed,[1])
         self.assertEqual(ctx["_DI_DATA_SOURCE"],"최신")
         kind,title,msg=self.msgs[0]
         self.assertEqual(kind,"info")
         self.assertIn("최신 버전",msg)
-        self.assertIn("v1에서 v3로",msg)
-        self.assertIn("v3 (GitHub 최신",ctx["_up_data_label"]())
+        self.assertIn("v%d에서 v%d로"%(base,base+2),msg)
+        self.assertIn("v%d (GitHub 최신"%(base+2),ctx["_up_data_label"]())
     def test_newer_program_asks_first(self):
         self.run_check(data_doc(1),release("v8"),manual=False)
         self.assertEqual([m[0] for m in self.msgs],["ask"])          # no answer yet = no install

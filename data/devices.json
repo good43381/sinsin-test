@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "data_version": 1,
+  "data_version": 2,
   "min_app": 7,
   "updated": "2026-12-18",
   "brands": {
@@ -217,10 +217,13 @@
       "cpu_label": "Intel N97",
       "screen": "15\" (1024×768) / 15.6\" (1920×1080), PCAP 10점",
       "res": [[1024, 768], [1920, 1080]],
-      "touch": ["ACDC"],
+      "touch": ["SiS", "ACDC"],
       "com": 6,
-      "note": "N97 팬리스, AMI UEFI, 시리얼 6, 카드리더·Dallas는 USB(HID)와 COM6. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
-      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+      "smbios": [["SystemManufacturer", "BIOSTAR Group"], ["SystemProductName", "EIN97-SIC"]],
+      "bios": [["BIOSVersion", "5.27"], ["BIOSReleaseDate", "06/20/2024"]],
+      "verdict": "사용자 확인: 실측 장비는 N-250",
+      "note": "N97 팬리스, AMI UEFI, 시리얼 6, 카드리더·Dallas는 USB(HID)와 COM6. 실측 장비: BIOSTAR EIN97-SIC 보드(메인보드 정보는 Default string), Windows 10 IoT Enterprise LTSC 2021, 1024×768, COM 6개, SiS 터치 0457:15BD. 드라이버 목록의 'ACDC Touch (200/250 시리즈)'도 함께 둠",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭); 사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 모델명은 사용자 확인 (2026-12-18: N-250)"
     },
     {
       "maker": "아임유",

@@ -37,7 +37,7 @@ class Table(unittest.TestCase):
         # Measured SMBIOS values only come from a real unit (v5: the user's unit; v6: the user said it is a J100).
         for m in M:
             if m["smbios"]:self.assertIn("실측",m["source"],m["name"])
-        self.assertEqual([m["name"] for m in M if m["smbios"]],["J100"])
+        self.assertEqual(sorted(m["name"] for m in M if m["smbios"]),["250 시리즈 N-250","J100"])
         self.assertEqual(ctx["_TP_KNOWN"]["222A"][0],"ILITEK")
     def test_code_regex(self):
         r=ctx["_di_code_regex"]
@@ -279,3 +279,28 @@ class V6Pages(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+class UserUnitN250(unittest.TestCase):
+    """Second measured unit (2026-12-18): user says it is the 아임유 250 시리즈 N-250."""
+    SIS=[(r"HID\VID_0457&PID_15BD&COL03\6&3","HID 규격 터치 스크린","",r"HID\VID_0457&PID_15BD&REV_0100",""),
+         (r"USB\VID_0457&PID_15BD\5&3","USB 입력 장치","",r"USB\VID_0457&PID_15BD&REV_0100",""),
+         (r"USB\VID_05E3&PID_0608\5&4","일반 USB 허브","",r"USB\VID_05E3&PID_0608&REV_6060","")]
+    def info(self,**kw):
+        i=dict(smbios={"SystemManufacturer":"BIOSTAR Group","SystemProductName":"EIN97-SIC","BaseBoardManufacturer":"Default string",
+                       "BaseBoardProduct":"Default string","BIOSVendor":"American Megatrends International, LLC.",
+                       "BIOSVersion":"5.27","BIOSReleaseDate":"06/20/2024"},
+               cpu="Intel(R) N97",os="Windows 10 IoT Enterprise LTSC 2021 21H2 빌드 19044",
+               displays=[(1024,768,True,"Generic PnP Monitor")],com=["COM%d"%n for n in range(1,7)],
+               printers=[("TSC TDP-247","TSC TDP-247","USB001")],devices=self.SIS,errors=[])
+        i.update(kw)
+        return i
+    def test_confirmed_as_n250(self):
+        res,f=match(self.info())
+        self.assertEqual((res[0]["model"]["name"],res[0]["level"]),("250 시리즈 N-250",2))
+        state,title,why=ctx["_di_summary"](res)
+        self.assertEqual((state,title),("확인","아임유 250 시리즈 N-250"))
+        self.assertIn("SiS",why)
+        self.assertIn("사용자 확인",model("250 시리즈 N-250")["source"])
+    def test_same_board_other_machine(self):
+        res,f=match(self.info(cpu="Intel(R) Celeron(R) J6412",devices=self.SIS[2:]))
+        self.assertNotEqual(ctx["_di_summary"](res)[0],"확인")

@@ -202,19 +202,20 @@ def verify(r):
     assert app.version.cget("text")=="v7"
     assert not app.updater.auto
     foot=dv.datainfo._whole
-    assert "프로그램 v7" in foot and "장비 데이터 v1 (프로그램 내장" in foot, foot
+    base=d['_DI_DATA_VERSION']
+    assert "프로그램 v7" in foot and "장비 데이터 v%d (프로그램 내장"%base in foot, foot
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
     doc=_j.loads(d['_DI_BUILTIN_JSON'])
-    doc["data_version"]=2
+    doc["data_version"]=base+1
     doc["models"].append(dict(maker="아임유",name="시험 모델 X1",kind="POS",codes=["X1TEST"]))
     raw=_j.dumps(doc,ensure_ascii=False).encode()
     n=len(d['_DI_MODELS'])
     msg=app.updater.apply_data({"data":(d['_di_parse_doc'](raw,7),raw)})
-    assert "v1에서 v2로" in msg, msg
+    assert "v%d에서 v%d로"%(base,base+1) in msg, msg
     assert pump(r,lambda:dv.work is None,secs=2)
     assert len(dv.tables[3][1].get_children())==n+1==len(d['_DI_MODELS'])
-    assert "장비 데이터 v2 (GitHub 최신" in dv.datainfo._whole, dv.datainfo._whole
+    assert "장비 데이터 v%d (GitHub 최신"%(base+1) in dv.datainfo._whole, dv.datainfo._whole
     assert dv.badge.cget("text")=="후보", dv.badge.cget("text")
     grab(r,'device_v7_data')
     d['_di_use'](d['_DI_BUILTIN'],"내장")
