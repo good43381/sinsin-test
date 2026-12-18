@@ -1,0 +1,7 @@
+*.exe
+*.zip
+output/
+dist/
+__pycache__/
+*.pyc
+checks/*.png
