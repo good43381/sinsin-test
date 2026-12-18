@@ -3,6 +3,9 @@ import ctypes, unittest
 from combine import combined
 ctx={"__name__":"device_v4"}
 exec(compile(combined(),"sinsin_app.py","exec"),ctx)
+# Data v3 (2026-12-18) keeps only measured units; the matching rules are still tested on the full v2 list.
+from pathlib import Path
+ctx["_di_use"](ctx["_di_parse_doc"]((Path(__file__).resolve().parent/"fixture_devices_v2.json").read_bytes()),"내장")
 M=ctx["_DI_MODELS"]
 match=ctx["_di_match"]
 def model(name):

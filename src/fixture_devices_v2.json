@@ -1,0 +1,970 @@
+{
+  "format": 1,
+  "data_version": 2,
+  "min_app": 7,
+  "updated": "2026-12-18",
+  "brands": {
+    "아임유": ["IMU", "IMUPOS", "아임유"],
+    "빅솔론": ["BIXOLON", "빅솔론"]
+  },
+  "models": [
+    {
+      "maker": "아임유",
+      "name": "NOVA POS N9",
+      "kind": "POS",
+      "codes": ["NOVA", "N9"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15\" / 15.6\"",
+      "res": [[1024, 768], [1920, 1080]],
+      "com": 4,
+      "source": "https://imupos.com/kr/sub/kioskpos/nova/"
+    },
+    {
+      "maker": "아임유",
+      "name": "NOVA POS N30",
+      "kind": "POS",
+      "codes": ["N30"],
+      "screen": "15\"",
+      "note": "사이트에 사양 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/nova/"
+    },
+    {
+      "maker": "아임유",
+      "name": "ARC POS ARC-V(M) + CUBE (세로 화면)",
+      "kind": "POS",
+      "codes": ["ARC-V"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412 (CUBE)",
+      "screen": "12.2\" 1200×1920 세로, PCAP 10점 + 고객 화면 8\" 1280×800",
+      "res": [[1920, 1200]],
+      "com": 3,
+      "note": "ARC-V(M)는 모니터만 있음(시리얼 RJ11×1, Mini DP, USB 2.0×2, 204×453×116mm, 2.7kg). 본체는 CUBE: J6412 팬리스, Windows 10 IoT·11 64bit, RS232(RJ45)×3(+2 옵션). COM 개수는 CUBE 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/arcpos/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "ARC POS ARC-H(M) + CUBE (가로 화면)",
+      "kind": "POS",
+      "codes": ["ARC-H"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412 (CUBE)",
+      "screen": "12.2\" 1920×1200 가로, PCAP 10점 + 고객 화면 8\" 1280×800",
+      "res": [[1920, 1200]],
+      "com": 3,
+      "note": "ARC-H(M)는 모니터만 있음(시리얼 RJ11×1, Mini DP, USB 2.0×2, 292×383×106mm, 3.2kg). 본체는 CUBE(J6412). COM 개수는 CUBE 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/arcpos/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "ARC POS CUBE (본체)",
+      "kind": "POS",
+      "codes": ["CUBE"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "com": 3,
+      "note": "J6412 팬리스, M.2 SSD 128GB(NVMe 256GB), DDR4 4GB, UHD 그래픽, Wi-Fi·BT 5.1, USB 3.0×1·USB-C×1·USB 2.0×2, LAN, Mini DP(듀얼), RS232(RJ45)×3, 옵션 USB 2.0×4·RS232×2, 12V 60W, Windows 10 IoT·11 64bit. 드라이버 목록 69번 제목(J6412 모델: E200, ARC POS)과 같음",
+      "source": "https://imupos.com/kr/sub/kioskpos/arcpos/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "ARC POS ARC-H(A) (Android형)",
+      "kind": "POS",
+      "codes": ["ARC-H(A)"],
+      "os": "Android",
+      "cpu_label": "Rockchip RK3568",
+      "screen": "12.2\" 1920×1200 + 고객 화면 8\" 1280×800, PCAP 10점",
+      "note": "RK3568 4코어 2.0GHz, DDR4 4GB, eMMC 32/64GB, Android 11, USB 3.0×2·2.0×3, LAN, 시리얼 RJ50×1·RJ11×1, USB-C 12V/5A, 3.4kg",
+      "source": "https://imupos.com/kr/sub/kioskpos/arcpos/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "ARC POS IHUB 100 (ARC HUB)",
+      "kind": "허브",
+      "codes": ["IHUB 100", "IHUB100"],
+      "os": "기타",
+      "note": "CPU 없는 확장 허브(Android형용): USB 3.0×3·2.0×3, LAN, 시리얼 DB9×1·RJ50×2·RJ11×1, 오디오, 147×69×29mm, 150g, USB-C 12V/5A",
+      "source": "https://imupos.com/kr/sub/kioskpos/arcpos/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 NA-200",
+      "kind": "POS",
+      "codes": ["NA-200"],
+      "cpu": ["N95"],
+      "cpu_label": "Intel N95",
+      "screen": "15\" (1024×768) / 15.6\" (1920×1080), PCAP 10점",
+      "res": [[1024, 768], [1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N95 4코어 3.4GHz, AMI BIOS, Windows 10/11 IoT, USB 7, 시리얼 6(DB9×3·RJ50×2·RJ11×1), DP, 12V/5A. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 NT-200",
+      "kind": "POS",
+      "codes": ["NT-200"],
+      "cpu": ["N150"],
+      "cpu_label": "Intel N150",
+      "screen": "15\" (1024×768), PCAP 10점",
+      "res": [[1024, 768]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N150 4코어 3.6GHz, AMI BIOS, Windows 10/11 IoT, USB 7, 시리얼 6, DP, 12V/5A. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 N-200",
+      "kind": "POS",
+      "codes": ["N-200"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15\" (1024×768) / 15.6\" (1920×1080), PCAP 10점",
+      "res": [[1024, 768], [1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N97 팬리스, AMI UEFI, Windows 10 IoT·11, 시리얼 6, MSR·Dallas는 USB(HID)와 COM6. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 S-200(W)RL",
+      "kind": "POS",
+      "codes": ["S-200", "S-200RL", "S-200WRL"],
+      "cpu": ["I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Core i3/i5/i7 13세대",
+      "screen": "S-200RL 15\" (1024×768) / S-200WRL 15.6\" (1920×1080), PCAP 10점",
+      "res": [[1024, 768], [1920, 1080]],
+      "touch": ["SiS"],
+      "com": 6,
+      "note": "i3-1315U/i5-1335U/i7-1355U 팬리스, AMI UEFI, USB 7, 시리얼 6, 12V/7A. 터치 IC는 드라이버 목록 '[S200] SiWTouchDaemon' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 N-200W",
+      "kind": "POS",
+      "codes": ["N-200W"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15.6\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N97 팬리스, AMI UEFI, Windows 10 IoT·11, 시리얼 6, 카드리더·Dallas는 COM6. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 A-200",
+      "kind": "POS",
+      "codes": ["A-200"],
+      "os": "Android",
+      "cpu_label": "Rockchip RK3288",
+      "screen": "15.6\" (1920×1080), PCAP 10점",
+      "note": "Android 8.1, RS232 DB9×2·RJ50·RJ11",
+      "source": "https://imupos.com/kr/sub/kioskpos/200series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200 시리즈 E-200",
+      "kind": "POS",
+      "codes": ["E-200"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "15\"",
+      "touch": ["SiS", "EETI (eGalax)"],
+      "com": 6,
+      "note": "200 시리즈 페이지에는 없음. 드라이버 목록 69·70번 기준",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 NA-250",
+      "kind": "POS",
+      "codes": ["NA-250"],
+      "cpu": ["N95"],
+      "cpu_label": "Intel N95",
+      "screen": "15\" (1024×768), PCAP 10점 멀티터치",
+      "res": [[1024, 768]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "사양표: N95 4코어, Windows 10/11 IoT Enterprise, AMI BIOS, 시리얼 6개(DB9×3·RJ50×2·RJ11×1), USB 7개, DP 출력. 옵션: VFD 고객표시기, MSR/SCR 카드리더, Dallas 리더, 보조 화면 9.7\"/15\". 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준. 실제 NA-250의 'PC 정보 복사' 값이 있으면 확인으로 바꿀 수 있음",
+      "source": "사용자 제공 사양표 (2026-12-18); https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 NT-250",
+      "kind": "POS",
+      "codes": ["NT-250"],
+      "cpu": ["N150"],
+      "cpu_label": "Intel N150",
+      "screen": "15\" (1024×768), PCAP 10점",
+      "res": [[1024, 768]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N150 4코어 3.6GHz, AMI BIOS, Windows 10/11 IoT, USB 7, 시리얼 6, DP. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 N-250",
+      "kind": "POS",
+      "codes": ["N-250"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15\" (1024×768) / 15.6\" (1920×1080), PCAP 10점",
+      "res": [[1024, 768], [1920, 1080]],
+      "touch": ["SiS", "ACDC"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "BIOSTAR Group"], ["SystemProductName", "EIN97-SIC"]],
+      "bios": [["BIOSVersion", "5.27"], ["BIOSReleaseDate", "06/20/2024"]],
+      "verdict": "사용자 확인: 실측 장비는 N-250",
+      "note": "N97 팬리스, AMI UEFI, 시리얼 6, 카드리더·Dallas는 USB(HID)와 COM6. 실측 장비: BIOSTAR EIN97-SIC 보드(메인보드 정보는 Default string), Windows 10 IoT Enterprise LTSC 2021, 1024×768, COM 6개, SiS 터치 0457:15BD. 드라이버 목록의 'ACDC Touch (200/250 시리즈)'도 함께 둠",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭); 사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 모델명은 사용자 확인 (2026-12-18: N-250)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 S-250(W)RL",
+      "kind": "POS",
+      "codes": ["S-250", "S-250RL", "S-250WRL"],
+      "cpu": ["I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Core i3/i5/i7 13세대",
+      "screen": "S-250RL 15\" (1024×768) / S-250WRL 15.6\" (1920×1080), PCAP 10점",
+      "res": [[1024, 768], [1920, 1080]],
+      "touch": ["SiS"],
+      "com": 6,
+      "note": "i3-1315U/i5-1335U/i7-1355U 팬리스, AMI UEFI, USB 7, 시리얼 6, 12V/7A. 터치 IC는 드라이버 목록 'SiS Touch Utility (S250AL)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 N-250W",
+      "kind": "POS",
+      "codes": ["N-250W"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15.6\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "touch": ["ACDC"],
+      "com": 6,
+      "note": "N97 팬리스, AMI UEFI, Windows 10 IoT·11, 시리얼 6, 카드리더·Dallas는 COM6. 터치 IC는 사양표에 없어 드라이버 목록 'ACDC Touch (200/250 시리즈)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 A-250",
+      "kind": "POS",
+      "codes": ["A-250"],
+      "os": "Android",
+      "cpu_label": "Rockchip RK3288",
+      "screen": "15.6\" (1920×1080), PCAP 10점",
+      "note": "Android 8.1, RS232 DB9×2·RJ50·RJ11",
+      "source": "https://imupos.com/kr/sub/kioskpos/250series/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "250 시리즈 E-250",
+      "kind": "POS",
+      "codes": ["E-250"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "15\"",
+      "touch": ["SiS", "EETI (eGalax)"],
+      "com": 6,
+      "note": "250 시리즈 페이지 사양 탭에는 없음. 드라이버 목록 '[E250 Series] HIDeGalaxTouch', 'SiS Touch Utility (E250)'",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B N-250B",
+      "kind": "POS",
+      "codes": ["N-250B"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "N97 팬리스(최대 3.6GHz), Alder Lake SoC, DDR4 4/8GB(최대 16GB), SSD 128GB, Iris Xe, 300cd, 12V 60W, 524×262×390mm, 6.4kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B N-200B",
+      "kind": "POS",
+      "codes": ["N-200B"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "N97 팬리스(최대 3.6GHz), Alder Lake SoC, DDR4 4/8GB(최대 16GB), SSD 128GB, Iris Xe, 300cd, 12V 60W, Dallas 리더 옵션, 524×251×386mm, 6.5kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B S-250BRL",
+      "kind": "POS",
+      "codes": ["S-250BRL"],
+      "cpu": ["I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Core i3/i5/i7 13세대",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "i3-1315U/i5-1335U/i7-1355U 팬리스, DDR4 최대 32GB, SSD 128GB, 300cd, 12V/7A 84W, 524×262×390mm, 6.4kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B S-200BRL",
+      "kind": "POS",
+      "codes": ["S-200BRL"],
+      "cpu": ["I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Core i3/i5/i7 13세대",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "i3-1315U/i5-1335U/i7-1355U 팬리스, DDR4 최대 32GB, SSD 128GB, 300cd, 12V/7A 84W, Dallas 리더 옵션, 524×251×386mm, 6.5kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B E-250B",
+      "kind": "POS",
+      "codes": ["E-250B"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "J6412 2.0/2.6GHz, Elkhart Lake SoC, DDR4 최대 16GB, SSD 128GB(HDD 500GB 옵션), UHD 그래픽, 250cd, 12V 60W, Dallas 리더 옵션, 524×262×390mm, 6.4kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "200B·250B E-200B",
+      "kind": "POS",
+      "codes": ["E-200B"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "21.5\" (1920×1080), PCAP 10점",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "note": "J6412 2.0/2.6GHz, Elkhart Lake SoC, DDR4 최대 16GB, SSD 128GB(HDD 500GB 옵션), UHD 그래픽, 250cd, 12V 60W, Dallas 리더 옵션, 524×251×386mm, 6.5kg. 21.5\" 1920×1080 PCAP 10점, 시리얼 6(DB9×3·RJ50×2·RJ11×1), USB 7(상단 2.0×2·RJ11 2.0×1·하단 3.0×4), DP·HDMI(옵션), 모니터 3대까지, Windows 10 IoT·11 64bit, AMI UEFI. 옵션: 보조 화면 9.7\"/15\", VFD 20×2, 카드리더는 USB(HID)와 COM6. 터치 IC는 사양표에 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/250b/ (모델별 사양 탭)"
+    },
+    {
+      "maker": "아임유",
+      "name": "G200 / G250 시리즈",
+      "kind": "POS",
+      "codes": ["G200", "G250"],
+      "touch": ["ACDC"],
+      "note": "드라이버 목록에만 있음 ('[G200/250 Series] ACDC Touch Driver')",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "J200 / J250 시리즈",
+      "kind": "POS",
+      "codes": ["J200", "J250"],
+      "touch": ["SiS"],
+      "note": "드라이버 목록에만 있음 ('[J200] SiWTouchDaemon', 정전식). 200 시리즈 페이지 사양 탭에는 없음",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "J100",
+      "kind": "POS",
+      "codes": ["J100"],
+      "cpu": ["J1900"],
+      "cpu_label": "Celeron J1900",
+      "res": [[1024, 768]],
+      "touch": ["EETI (eGalax)"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "EIBD-SGA"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "EIBD-SGA"], ["BIOSVendor", "American Megatrends Inc."]],
+      "bios": [["BIOSVersion", "5.6.5"], ["BIOSReleaseDate", "01/15/2019"]],
+      "note": "실측 장비: Windows 10 Enterprise 2016 LTSB, 1024×768, COM 6개, EETI 터치 0EEF:0001, 영수증 프린터 드라이버 없음. 드라이버 목록의 J100 터치 드라이버도 eGalaxTouch(EETI). 지금 판매 모델 페이지에는 없는 이전 모델",
+      "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 모델명은 사용자 확인 (2026-12-18: 실측 장비는 J100); 드라이버 https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "T100",
+      "kind": "POS",
+      "codes": ["T100"],
+      "touch": ["EETI (eGalax)"],
+      "note": "드라이버 목록에만 있음 (eGalaxTouch, Windows 7·10과 XP)",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "P100",
+      "kind": "POS",
+      "codes": ["P100"],
+      "touch": ["SiS", "EETI (eGalax)"],
+      "note": "드라이버 목록에만 있음 (SiWTouchDaemon, eGalaxTouch)",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "AP-100",
+      "kind": "POS",
+      "codes": ["AP-100"],
+      "os": "Android",
+      "screen": "10.1\"",
+      "printer": "3인치 내장",
+      "source": "https://imupos.com/kr/sub/kioskpos/AP100/"
+    },
+    {
+      "maker": "아임유",
+      "name": "레인보우 KIO-F16E6",
+      "kind": "키오스크",
+      "codes": ["KIO-F16E6", "F16E6"],
+      "cpu": ["J6412", "INTEL(R) N", "INTEL N"],
+      "cpu_label": "Celeron J6412 / Intel N",
+      "screen": "15.6\"",
+      "res": [[1920, 1080]],
+      "com": 2,
+      "printer": "3인치 내장",
+      "note": "CPU가 사양표(N 시리즈)와 소개란(J6412)에서 다름",
+      "source": "https://imupos.com/kr/sub/kioskpos/rainbow/"
+    },
+    {
+      "maker": "아임유",
+      "name": "키포스 N-200K",
+      "kind": "키오스크",
+      "codes": ["N-200K"],
+      "cpu": ["N97", "J6412"],
+      "cpu_label": "Intel N97 (소개란 J6412)",
+      "screen": "15\"",
+      "res": [[1024, 768]],
+      "com": 6,
+      "source": "https://imupos.com/kr/sub/kioskpos/kipos/"
+    },
+    {
+      "maker": "아임유",
+      "name": "키포스 E-200K",
+      "kind": "키오스크",
+      "codes": ["E-200K"],
+      "screen": "15\"",
+      "com": 6,
+      "note": "사양표 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/kipos/"
+    },
+    {
+      "maker": "아임유",
+      "name": "KIOSK T6 KIO-K21T6",
+      "kind": "키오스크",
+      "codes": ["KIO-K21T6", "K21T6"],
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "21.5\"",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "printer": "3인치 내장 (드라이버 목록: SCP-380CII)",
+      "source": "https://imupos.com/kr/sub/kioskpos/kioskT4/"
+    },
+    {
+      "maker": "아임유",
+      "name": "KIOSK T4 KIO-K21T4",
+      "kind": "키오스크",
+      "codes": ["KIO-K21T4", "K21T4"],
+      "screen": "21.5\"",
+      "note": "이름만 있음",
+      "source": "https://imupos.com/kr/sub/kioskpos/lineup/"
+    },
+    {
+      "maker": "아임유",
+      "name": "배리어프리 T6B-21",
+      "kind": "키오스크",
+      "codes": ["T6B-21", "K21T6B"],
+      "cpu": ["INTEL(R) N", "INTEL N"],
+      "cpu_label": "Intel N",
+      "screen": "21.5\"",
+      "res": [[1920, 1080]],
+      "touch": ["SiS"],
+      "com": 6,
+      "printer": "3인치 내장",
+      "note": "터치는 'SiStouch Utility V5.5.6 (Windows 11, 배리어프리)' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/barrierfreekiosk/"
+    },
+    {
+      "maker": "아임유",
+      "name": "배리어프리 T6B-24 / T6B-27 / T6B-32 / T6B-32(A)",
+      "kind": "키오스크",
+      "codes": ["T6B-24", "T6B-27", "T6B-32"],
+      "screen": "23.8\" / 27\" / 32\"",
+      "res": [[1920, 1080]],
+      "touch": ["SiS"],
+      "note": "라인업의 화면 정보만 있음",
+      "source": "https://imupos.com/kr/sub/kioskpos/barrierfreekiosk/"
+    },
+    {
+      "maker": "아임유",
+      "name": "SCO15",
+      "kind": "키오스크",
+      "codes": ["SCO15"],
+      "cpu": ["INTEL(R) N", "INTEL N", "I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Intel N / Core i3·i5·i7 13세대",
+      "screen": "15\"",
+      "res": [[1024, 768]],
+      "com": 6,
+      "printer": "3인치",
+      "source": "https://imupos.com/kr/sub/kioskpos/sco/"
+    },
+    {
+      "maker": "아임유",
+      "name": "SCO21",
+      "kind": "키오스크",
+      "codes": ["SCO21"],
+      "cpu": ["INTEL(R) N", "INTEL N", "I3-1315U", "I5-1335U", "I7-1355U"],
+      "cpu_label": "Intel N / Core i3·i5·i7 13세대",
+      "screen": "21.5\"",
+      "res": [[1920, 1080]],
+      "com": 6,
+      "printer": "3인치",
+      "source": "https://imupos.com/kr/sub/kioskpos/sco/"
+    },
+    {
+      "maker": "아임유",
+      "name": "KIOSK KIO-F21",
+      "kind": "키오스크",
+      "codes": ["KIO-F21"],
+      "screen": "21.5\"",
+      "note": "이름만 있음",
+      "source": "https://imupos.com/kr/sub/kioskpos/lineup/"
+    },
+    {
+      "maker": "아임유",
+      "name": "QR 출입 키오스크",
+      "kind": "키오스크",
+      "screen": "15\"",
+      "note": "사양 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/qr-checkin/"
+    },
+    {
+      "maker": "아임유",
+      "name": "KIOSK 커스텀",
+      "kind": "키오스크",
+      "screen": "12.5\"",
+      "note": "사양 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/lineup/"
+    },
+    {
+      "maker": "아임유",
+      "name": "AI 빵스캐너 / AI 음성 키오스크",
+      "kind": "AI 시스템",
+      "note": "사양 없음",
+      "source": "https://imupos.com/kr/sub/ai/bakery-scanner/"
+    },
+    {
+      "maker": "아임유",
+      "name": "서빙로봇",
+      "kind": "로봇",
+      "os": "기타",
+      "source": "https://imupos.com/kr/sub/kioskpos/servingRobot/"
+    },
+    {
+      "maker": "아임유",
+      "name": "고객모니터 15\" / 9.7\"",
+      "kind": "보조 화면",
+      "screen": "15\" / 9.7\"",
+      "res": [[1024, 768]],
+      "touch": ["EETI (eGalax)"],
+      "note": "터치는 드라이버 목록 'New 2nd Monitor용 HIDeGalaxTouch' 기준",
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=monitor"
+    },
+    {
+      "maker": "아임유",
+      "name": "영수증 프린터 SLK-TL100",
+      "kind": "프린터",
+      "codes": ["SLK-TL100"],
+      "note": "USB·시리얼. Windows 프린터 이름으로 확인",
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=receipt"
+    },
+    {
+      "maker": "아임유",
+      "name": "영수증 프린터 SLK-TS200",
+      "kind": "프린터",
+      "codes": ["SLK-TS200"],
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=receipt"
+    },
+    {
+      "maker": "아임유",
+      "name": "우심 WSP-CP383",
+      "kind": "프린터",
+      "codes": ["WSP-CP383"],
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "T6 프린터 SCP-380CII",
+      "kind": "프린터",
+      "codes": ["SCP-380CII", "SCP380CII"],
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "P2C-150 프린터",
+      "kind": "프린터",
+      "codes": ["P2C-150"],
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "진동벨 시스콜 GP-2000T",
+      "kind": "호출기",
+      "codes": ["GP-2000T"],
+      "usb": [["10C4", ""]],
+      "note": "CP210x 변환칩(Silicon Labs, VID 10C4) 드라이버를 씀. 같은 칩을 쓰는 다른 장치도 후보로 보임",
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "리텍 LTW1532-R424 / U7 진동벨",
+      "kind": "호출기",
+      "codes": ["LTW1532", "LTW1532-R424"],
+      "source": "https://imupos.com/kr/sub/support/driver/"
+    },
+    {
+      "maker": "아임유",
+      "name": "보안카드리더기",
+      "kind": "카드리더",
+      "os": "기타",
+      "note": "COM1·COM2(+5V)에 연결. 모델 식별 정보 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=card"
+    },
+    {
+      "maker": "아임유",
+      "name": "금전함 410B",
+      "kind": "금전함",
+      "os": "기타",
+      "note": "프린터를 거쳐 연결되어 PC에서 따로 보이지 않음",
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=money"
+    },
+    {
+      "maker": "아임유",
+      "name": "호출기",
+      "kind": "호출기",
+      "os": "기타",
+      "note": "사양 없음",
+      "source": "https://imupos.com/kr/sub/kioskpos/device?category=pager"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "P1 올인원 포스",
+      "kind": "POS",
+      "codes": ["P1"],
+      "cpu": ["CELERON"],
+      "cpu_label": "Celeron 쿼드코어",
+      "screen": "15\"",
+      "note": "해상도 미기재",
+      "source": "https://www.bixolonmall.com/pos.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "P2 올인원 포스",
+      "kind": "POS",
+      "codes": ["P2"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "15\"",
+      "note": "해상도 미기재",
+      "source": "https://www.bixolonmall.com/pos.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "P3 올인원 포스",
+      "kind": "POS",
+      "codes": ["P3"],
+      "cpu": ["N97"],
+      "cpu_label": "Intel N97",
+      "screen": "9.7\" / 15\"",
+      "note": "해상도 미기재",
+      "source": "https://www.bixolonmall.com/pos.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "K1 키오스크",
+      "kind": "키오스크",
+      "codes": ["K1"],
+      "cpu": ["CELERON"],
+      "cpu_label": "Celeron 쿼드코어",
+      "screen": "21.5\"",
+      "note": "해상도 미기재",
+      "source": "https://www.bixolonmall.com/kiosk.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "KR1 유통형 키오스크",
+      "kind": "키오스크",
+      "codes": ["KR1"],
+      "cpu": ["CELERON"],
+      "cpu_label": "Celeron 쿼드코어",
+      "screen": "21.5\"",
+      "res": [[1920, 1080]],
+      "source": "https://www.bixolonmall.com/kiosk.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "KB1 배리어프리 키오스크",
+      "kind": "키오스크",
+      "codes": ["KB1"],
+      "note": "사양 없음",
+      "source": "https://www.bixolonmall.com/kiosk.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "테이블 오더 (T1)",
+      "kind": "테이블 오더",
+      "os": "기타",
+      "screen": "10.1\"",
+      "note": "모델명·OS 미기재",
+      "source": "https://www.bixolonmall.com/table.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-350II",
+      "kind": "프린터",
+      "codes": ["SRP-350II"],
+      "usb": [["1504", "001F"]],
+      "note": "USB ID 공개 목록에 VID 1504 PID 001F로 등재",
+      "source": "usb.ids"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "빅솔론 장치 (모델 미확인)",
+      "kind": "프린터",
+      "usb": [["1504", ""]],
+      "note": "VID 1504 = Bixolon. 모델은 프린터 이름으로 확인",
+      "source": "usb.ids"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-E300",
+      "kind": "프린터",
+      "codes": ["SRP-E300"],
+      "note": "아임유 주변기기에도 있음",
+      "source": "https://www.bixolonmall.com/peripherals.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-B300II",
+      "kind": "프린터",
+      "codes": ["SRP-B300II"],
+      "note": "포스 솔루션 구성품",
+      "source": "https://www.bixolonmall.com/pos.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SLP-DX420 라벨",
+      "kind": "프린터",
+      "codes": ["SLP-DX420"],
+      "source": "https://www.bixolonmall.com/peripherals.php"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "STP-103III",
+      "kind": "프린터",
+      "codes": ["STP-103III"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-330II",
+      "kind": "프린터",
+      "codes": ["SRP-330II"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-330III",
+      "kind": "프린터",
+      "codes": ["SRP-330III"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-350III",
+      "kind": "프린터",
+      "codes": ["SRP-350III"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-350V",
+      "kind": "프린터",
+      "codes": ["SRP-350V"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-350plusIII",
+      "kind": "프린터",
+      "codes": ["SRP-350plusIII"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-350plusV",
+      "kind": "프린터",
+      "codes": ["SRP-350plusV"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-380",
+      "kind": "프린터",
+      "codes": ["SRP-380"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-380plus",
+      "kind": "프린터",
+      "codes": ["SRP-380plus"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-383",
+      "kind": "프린터",
+      "codes": ["SRP-383"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-F310II",
+      "kind": "프린터",
+      "codes": ["SRP-F310II"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q200",
+      "kind": "프린터",
+      "codes": ["SRP-Q200"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q300",
+      "kind": "프린터",
+      "codes": ["SRP-Q300"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-QE300",
+      "kind": "프린터",
+      "codes": ["SRP-QE300"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q300B",
+      "kind": "프린터",
+      "codes": ["SRP-Q300B"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q300H",
+      "kind": "프린터",
+      "codes": ["SRP-Q300H"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q300K",
+      "kind": "프린터",
+      "codes": ["SRP-Q300K"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-Q300II",
+      "kind": "프린터",
+      "codes": ["SRP-Q300II"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-S200",
+      "kind": "프린터",
+      "codes": ["SRP-S200"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-S300",
+      "kind": "프린터",
+      "codes": ["SRP-S300"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-S300II",
+      "kind": "프린터",
+      "codes": ["SRP-S300II"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-S3000",
+      "kind": "프린터",
+      "codes": ["SRP-S3000"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-275III",
+      "kind": "프린터",
+      "codes": ["SRP-275III"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SRP-G300",
+      "kind": "프린터",
+      "codes": ["SRP-G300"],
+      "source": "https://kr.bixolon.com/product.php?key=pos"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "BK3 시리즈",
+      "kind": "키오스크 프린터",
+      "codes": ["BK3"],
+      "source": "https://kr.bixolon.com/product.php?key=kiosk"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "BK5 시리즈",
+      "kind": "키오스크 프린터",
+      "codes": ["BK5"],
+      "source": "https://kr.bixolon.com/product.php?key=kiosk"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SPP-300",
+      "kind": "키오스크 프린터",
+      "codes": ["SPP-300"],
+      "source": "https://kr.bixolon.com/product.php?key=kiosk"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SPP-100II",
+      "kind": "키오스크 프린터",
+      "codes": ["SPP-100II"],
+      "source": "https://kr.bixolon.com/product.php?key=kiosk"
+    },
+    {
+      "maker": "빅솔론",
+      "name": "SMP 시리즈",
+      "kind": "키오스크 프린터",
+      "codes": ["SMP"],
+      "source": "https://kr.bixolon.com/product.php?key=kiosk"
+    }
+  ]
+}

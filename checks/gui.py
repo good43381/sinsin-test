@@ -11,6 +11,9 @@ if len(sys.argv)>1:
     source=verify(Path(sys.argv[1]).read_bytes())
     print("Exact packaged source verified")
 exec(compile(source,"sinsin_app.py","exec"),d)
+# Data v3 keeps only measured units; the screens below are checked with the full v2 list (fixture).
+d['_DI_BUILTIN']=d['_di_parse_doc']((HERE.parent/'src'/'fixture_devices_v2.json').read_bytes())
+d['_di_use'](d['_DI_BUILTIN'],"내장")
 d['threading_event']=threading.Event
 errors=[]
 def fail(*args,**kwargs):
@@ -206,7 +209,7 @@ def verify(r):
     assert "프로그램 v7" in foot and "장비 데이터 v%d (프로그램 내장"%base in foot, foot
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
-    doc=_j.loads(d['_DI_BUILTIN_JSON'])
+    doc=_j.loads((HERE.parent/'src'/'fixture_devices_v2.json').read_text(encoding='utf-8'))
     doc["data_version"]=base+1
     doc["models"].append(dict(maker="아임유",name="시험 모델 X1",kind="POS",codes=["X1TEST"]))
     raw=_j.dumps(doc,ensure_ascii=False).encode()

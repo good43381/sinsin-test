@@ -241,7 +241,7 @@ class Data(unittest.TestCase):
     def test_builtin_is_the_json_file(self):
         self.assertEqual(ctx["_DI_DATA_SOURCE"],"내장")
         self.assertEqual(ctx["_DI_DATA_VERSION"],json.loads(DATA.read_text(encoding="utf-8"))["data_version"])
-        self.assertEqual(len(ctx["_DI_MODELS"]),99)
+        self.assertEqual(len(ctx["_DI_MODELS"]),len(json.loads(DATA.read_text(encoding="utf-8"))["models"]))
         self.assertEqual(ctx["_DI_BRAND"]["아임유"],("IMU","IMUPOS","아임유"))
         m=next(m for m in ctx["_DI_MODELS"] if m["name"]=="J100")
         self.assertIn(("SystemProductName","EIBD-SGA"),m["smbios"])
