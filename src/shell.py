@@ -3,6 +3,7 @@ class _UIShell:
         global _UI_SHORT
         self.root=root
         self.active=-1
+        self.active_once=False
         self.old=root.pack_slaves()
         sw,sh=root.winfo_screenwidth(),root.winfo_screenheight()
         # v2: POS screens. Open at 800x600 and shrink only when the screen is smaller.
@@ -76,8 +77,12 @@ class _UIShell:
             else:view.page.grid_remove()
         self.root.focus_set()
         if index==2:self.disk.on_show()
+        if index==0 and self.active_once:self.printer.net_refresh()   # v9: PC IP may have changed
+        self.active_once=True
     def reload(self,ev=None):
-        if self.active==0 and not self.root.is_testing:self.root.refresh_ports()
+        if self.active==0 and not self.root.is_testing:
+            self.root.refresh_ports()
+            self.printer.net_refresh()
         elif self.active==1:self.touch.scan()
         elif self.active==2 and self.disk.scanjob is None:self.disk.begin()
         elif self.active==3 and not self.cleanup.work:self.cleanup.scan()

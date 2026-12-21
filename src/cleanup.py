@@ -11,12 +11,15 @@ _CL_BLOCK=frozenset(("exe com dll sys msi msp mst msix msixbundle appx appxbundl
     "xls xlsx xlsm doc docx docm ppt pptx pptm hwp hwpx").split())
 _CL_DENY=("setup","installer","uninstall","윈도우설치","설치파일","driverpack","msiexec","windowsupdate")
 _CL_BADATTR=0x1|0x2|0x4|0x400|0x1000|0x4000|0x40000|0x400000
+def _cl_file_mask(kind):
+    # v9: hidden/system files are normal inside the three temp places; read-only, links and cloud files still stay.
+    return _CL_BADATTR&~0x6 if kind in (0,6,2) else _CL_BADATTR
 
 def _cl_key(s):
     return _ds_os.path.normcase(_ds_os.path.normpath(s))
 def _cl_root(kind):
     """Windows known folders only. Do not trust arbitrary TEMP settings or scan targets."""
-    if kind not in (0,1,2,3,4,5) or _ds_os.name!="nt":raise OSError("이 기능은 Windows에서 사용할 수 있습니다.")
+    if kind not in (0,1,2,3,4,5,6) or _ds_os.name!="nt":raise OSError("이 기능은 Windows에서 사용할 수 있습니다.")
     path=_ds_os.path
     shell=_ds_ct.WinDLL("shell32",use_last_error=True)
     ole=_ds_ct.WinDLL("ole32",use_last_error=True)
@@ -38,8 +41,17 @@ def _cl_root(kind):
             return path.normpath(_ds_ct.wstring_at(addr))
         finally:
             if addr.value:ole.CoTaskMemFree(addr)
+    winbuf=_ds_ct.create_unicode_buffer(32768)
+    kernel.GetWindowsDirectoryW.argtypes=[_ds_ct.c_wchar_p,_ds_ct.c_uint]
+    kernel.GetWindowsDirectoryW.restype=_ds_ct.c_uint
+    if not 0<kernel.GetWindowsDirectoryW(winbuf,len(winbuf))<len(winbuf):
+        raise OSError("Windows 보호 경로를 확인할 수 없습니다.")
+    windir=path.normpath(winbuf.value)
     profile=get("5E6C858F-0E22-4760-9AFE-EA3317B67173")
-    if kind==0:
+    if kind==6:
+        # v9: the Windows temp folder itself (C:\Windows\Temp), the one place inside Windows that is cleaned.
+        root=path.join(windir,"Temp")
+    elif kind==0:
         local=get("F1B32785-6FBA-4FCF-9D55-7B8E7F157091")
         root=path.join(local,"Temp")
         if _cl_key(root)!=_cl_key(path.join(profile,"AppData","Local","Temp")):
@@ -54,7 +66,8 @@ def _cl_root(kind):
         expected=path.join(profile,"AppData","Local","Microsoft","Windows","INetCache")
         if _cl_key(cache)!=_cl_key(expected):
             raise OSError("기본 인터넷 임시 캐시만 정리할 수 있습니다.")
-        root=path.join(cache,"IE")
+        # v9: the whole Temporary Internet Files cache (INetCache), not only its IE folder.
+        root=cache
     else:
         root=get("374DE290-123F-4565-9164-39C4925E467B")
         if _cl_key(root)!=_cl_key(path.join(profile,"Downloads")):
@@ -64,13 +77,11 @@ def _cl_root(kind):
     kernel.GetDriveTypeW.restype=_ds_ct.c_uint
     if len(drive)!=2 or drive[-1]!=":" or not path.isabs(root) or kernel.GetDriveTypeW(drive+"\\")!=3:
         raise OSError("로컬 고정 디스크의 사용자 폴더만 정리할 수 있습니다.")
-    winbuf=_ds_ct.create_unicode_buffer(32768)
-    kernel.GetWindowsDirectoryW.argtypes=[_ds_ct.c_wchar_p,_ds_ct.c_uint]
-    kernel.GetWindowsDirectoryW.restype=_ds_ct.c_uint
-    if not 0<kernel.GetWindowsDirectoryW(winbuf,len(winbuf))<len(winbuf):
-        raise OSError("Windows 보호 경로를 확인할 수 없습니다.")
-    blocked=[winbuf.value]+[path.join(drive+"\\",b) for b in ("Windows","Program Files","Program Files (x86)","ProgramData","$Recycle.Bin","System Volume Information")]
-    if any((_cl_key(root)+"\\").startswith(_cl_key(b)+"\\") for b in blocked):
+    blocked=[windir]+[path.join(drive+"\\",b) for b in ("Windows","Program Files","Program Files (x86)","ProgramData","$Recycle.Bin","System Volume Information")]
+    if kind==6:
+        if _cl_key(root)!=_cl_key(path.join(windir,"Temp")) or len(path.splitdrive(windir)[0])!=2:
+            raise OSError("Windows 임시 폴더를 확인하지 못했습니다.")
+    elif any((_cl_key(root)+"\\").startswith(_cl_key(b)+"\\") for b in blocked):
         raise OSError("보호된 시스템 경로는 처리할 수 없습니다.")
     cur=root
     while cur and path.dirname(cur)!=cur:
@@ -101,6 +112,7 @@ def _cl_ext(name,kind):
     return parts[-1]
 
 def _cl_allowed_header(ext,h):
+    if ext=="file":return True    # v9: whole temp folders, any content
     if not h:return ext in _CL_TEMP or ext in ("txt","csv","temp-log")
     if h[:2].upper() in (b"MZ",b"ZM",b"NE",b"LE",b"LX") or h.startswith((b"PE\0\0",b"PK\x03\x04",b"MSCF",b"7z\xbc\xaf",b"Rar!",b"\x7fELF",b"\xd0\xcf\x11\xe0",b"L\0\0\0\x01\x14\x02\0",b"SQLite format 3")):return False
     clean=h.replace(b"\0",b"").lstrip(b"\xef\xbb\xbf\xff\xfe \n\t\r").lower()
@@ -136,13 +148,13 @@ def _cl_identity(s):
     return (s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,getattr(s,"st_birthtime_ns",None),s.st_ctime_ns)
 
 def _cl_candidate(base,name,kind,cutoff):
-    ext=_cl_ext(name,1) if kind==1 else _cl_batch_ext(name,kind)
+    ext=_cl_ext(name,1) if kind==1 else _cl_batch_ext(name,kind,base)
     if not ext:return None
     path=_ds_os.path.join(base,name)
     if len(path.encode("utf-16-le",errors="surrogatepass"))>=500:return None
     st=_ds_os.stat(path,follow_symlinks=False)
     if (_ds_reparse(st) or not _ds_stat.S_ISREG(st.st_mode) or st.st_nlink!=1 or
-        getattr(st,"st_file_attributes",0)&_CL_BADATTR or st.st_mtime>cutoff or
+        getattr(st,"st_file_attributes",0)&_cl_file_mask(kind) or st.st_mtime>cutoff or
         getattr(st,"st_birthtime",0)>cutoff or not st.st_ino):return None
     if _cl_key(_ds_os.path.realpath(path))!=_cl_key(path):return None
     if kind!=1 and not _cl_free_for_cleanup(path):return None

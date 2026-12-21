@@ -53,21 +53,22 @@ def _ds_types(folder,cancel):
             counts[t]+=1
     return sizes,counts
 
-def _ds_clean_dir_ok(name):
+def _ds_clean_dir_ok(name,kind=None):
     # Same folder-name rule the bulk cleanup applies before entering a subfolder.
     low=name.casefold()
+    if kind in (0,6,2):return bool(name and name==name.rstrip(" .") and ":" not in name and not low.startswith("_mei"))
     return bool(name and name==name.strip(" .") and ":" not in name and low not in _DS_GUARD
         and not any(tok in low for tok in _CL_DENY) and not low.startswith(("_mei","~","$","msi","wix","is-"))
         and not any(x in _CL_BLOCK for x in low.split(".")))
 
-def _ds_clean_name(kind,name):
+def _ds_clean_name(kind,name,folder=""):
     if kind==1:return bool(_cl_ext(name,1))
-    return bool(_cl_batch_ext(name,kind))
+    return bool(_cl_batch_ext(name,kind,folder))
 
 def _ds_cleanup_roots():
     """The cleanup tab's own pinned folders (Windows known folders only)."""
     roots={}
-    for kind in (0,1,2,3,4,5):
+    for kind in (0,1,2,3,4,5,6):
         try:roots[kind]=_cl_root(kind)
         except (OSError,ValueError,AttributeError,TypeError):pass
     return roots
@@ -110,11 +111,11 @@ class _DSSafety:
         own=0
         for n,(name,size) in enumerate(node.records()):
             if n%1024==0 and stop.is_set():raise _DSStop()
-            if _ds_clean_name(kind,name):own+=size
+            if _ds_clean_name(kind,name,path):own+=size
         self.zones[_ds_key(path)]=kind
-        if kind in (0,2):
+        if kind in (0,2,6):
             for child in node.dirs:
-                if _ds_clean_dir_ok(child.name):
+                if _ds_clean_dir_ok(child.name,kind):
                     own+=self._tally(child,_ds_os.path.join(path,child.name),kind,stop,False)
         if not top:self.clean[node]=self.clean.get(node,0)+own
         return own
@@ -165,7 +166,8 @@ class _DSSafety:
         if item.folder is not None:
             return 2 if _ds_key(item.path) in self.zones else 1
         kind=self.zones.get(_ds_key(_ds_os.path.dirname(item.path)))
-        return 2 if kind is not None and _ds_clean_name(kind,item.name) else 1
+        folder=_ds_os.path.dirname(item.path)
+        return 2 if kind is not None and _ds_clean_name(kind,item.name,folder) else 1
     def inside(self,item):
         return self.clean.get(item.folder,0) if item.folder is not None else 0
     def whole_drive(self):

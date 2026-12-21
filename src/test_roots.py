@@ -45,7 +45,14 @@ class Root(unittest.TestCase):
         self.use()
         self.assertEqual(ctx["_cl_root"](0),r"C:\Users\POS\AppData\Local\Temp")
         self.assertEqual(ctx["_cl_root"](1),r"C:\Users\POS\Downloads")
-        self.assertEqual(ctx["_cl_root"](2),r"C:\Users\POS\AppData\Local\Microsoft\Windows\INetCache\IE")
+        self.assertEqual(ctx["_cl_root"](2),r"C:\Users\POS\AppData\Local\Microsoft\Windows\INetCache")
+        self.assertEqual(ctx["_cl_root"](6),r"C:\Windows\Temp")
+    def test_windows_temp(self):
+        # v9: only the Windows folder's own Temp; anything that does not resolve to it is refused.
+        for args in [dict(kind=2),dict(link=r"C:\Windows"),dict(link=r"C:\Windows\Temp"),dict(real=r"D:\Other\Temp")]:
+            self.use(**args)
+            with self.assertRaises(OSError,msg=str(args)):ctx["_cl_root"](6)
+        with self.assertRaises(OSError):ctx["_cl_root"](7)
     def test_browser_paths(self):
         self.use()
         for k,path in [(3,r"Google\Chrome\User Data"),(4,r"Microsoft\Edge\User Data"),(5,r"Mozilla\Firefox\Profiles")]:

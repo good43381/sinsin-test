@@ -10,11 +10,11 @@ class BatchTests(unittest.TestCase):
     def setUp(self):
         sandbox=tempfile.TemporaryDirectory()
         self.addCleanup(sandbox.cleanup)
-        self.roots=[Path(sandbox.name)/n for n in ("Temp","Downloads","IE","Windows")]
+        self.roots=[Path(sandbox.name)/n for n in ("Temp","Downloads","INetCache","Windows","WinTemp")]
         self.stop=threading.Event()
         for p in self.roots:p.mkdir()
         self.addCleanup(env.__setitem__,"_cl_root",env["_cl_root"])
-        env["_cl_root"]=lambda index:str(self.roots[index]) if index<3 else str(self.roots[0].parent/"absent")
+        env["_cl_root"]=lambda index:str(self.roots[index]) if index<3 else str(self.roots[4]) if index==6 else str(self.roots[0].parent/"absent")
         self.batch=env["_CLBatch"]()
     def make(self,index,name,body=b"abc"):
         path=self.roots[index]/name
@@ -22,7 +22,7 @@ class BatchTests(unittest.TestCase):
         path.write_bytes(body)
         return path
     def test_recursion(self):
-        for i in [0,1,2,3]:
+        for i in [0,1,2,3,4]:
             self.make(i,"child/inside.tmp")
             self.make(i,"child/inside.png",b"\x89PNG\r\n\x1a\n")
             self.make(i,"manual.pdf",b"%PDF-1.4")
@@ -39,11 +39,45 @@ class BatchTests(unittest.TestCase):
             self.make(i,"user.csv")
         self.make(0,"child/another/latest.TEMP")
         self.make(0,"normal.cache")
+        self.make(2,"IE/AB12CD34/cached.png",b"\x89PNG\r\n\x1a\n")
         self.batch.collect(self.stop)
         keep={(k,r.name) for k,r in self.batch.rows}
-        self.assertEqual(keep,{(0,'inside.tmp'),(0,'latest.TEMP'),(0,'normal.cache'),(2,'inside.png'),(2,'inside.tmp')})
+        # v9 (user's decision): every file in user Temp, INetCache and Windows Temp, except _MEI folders
+        # of running programs; Downloads (1) and the outside folder (3) are untouched.
+        names=["inside.tmp","inside.png","manual.pdf","file.txt","fake.tmp","software.exe","ve.dll.cache","keep.ps1",
+               "installer.tmp","special.cache","ok.tmp","archive.zip","user.csv"]
+        expected={(k,n) for k in (0,2,6) for n in names}|{(0,'latest.TEMP'),(0,'normal.cache'),(2,'cached.png')}
+        self.assertEqual(keep,expected)
         for kind,row in self.batch.rows:self.assertTrue(self.batch.eligible(kind,row))
-        self.assertEqual(set(self.batch.roots),{0,2})
+        self.assertEqual(set(self.batch.roots),{0,2,6})
+        self.assertFalse(self.batch.admin)
+    def test_prune_empty_folders(self):
+        a=self.make(0,"x/y/z/a.tmp")
+        self.make(0,"x/keep/b.tmp")
+        self.batch.collect(self.stop)
+        a.unlink()                       # as if the cleanup had just deleted it
+        self.batch.prune({(0,str(a.parent))},self.stop)
+        self.assertFalse((self.roots[0]/"x/y").exists())
+        self.assertTrue((self.roots[0]/"x/keep/b.tmp").exists() and self.roots[0].exists())
+        self.assertEqual(self.batch.folders,2)
+    def test_mei_and_links_kept(self):
+        self.make(0,"_MEI4455/base_library.zip")
+        self.make(0,"_mei9/x.tmp")
+        self.make(0,"plain.bin")
+        self.batch.collect(self.stop)
+        self.assertEqual({r.name for k,r in self.batch.rows},{"plain.bin"})
+    def test_windows_temp_needs_admin(self):
+        self.make(0,"a.tmp")
+        self.make(4,"b.tmp")
+        real=os.scandir
+        def scan(p="."):
+            if str(p)==str(self.roots[4]):raise PermissionError(13,"denied")
+            return real(p)
+        with patch.object(os,"scandir",scan):self.batch.collect(self.stop)
+        self.assertEqual({(k,r.name) for k,r in self.batch.rows},{(0,"a.tmp")})
+        self.assertTrue(self.batch.admin)
+        self.assertIn(env["_CL_ADMIN_NOTE"],self.batch.unavailable)
+        self.assertNotIn(6,self.batch.roots)
     def test_links(self):
         target=self.make(3,"keep.tmp")
         try:

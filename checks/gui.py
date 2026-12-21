@@ -15,6 +15,11 @@ exec(compile(source,"sinsin_app.py","exec"),d)
 d['_DI_BUILTIN']=d['_di_parse_doc']((HERE.parent/'src'/'fixture_devices_v2.json').read_bytes())
 d['_di_use'](d['_DI_BUILTIN'],"내장")
 d['threading_event']=threading.Event
+# v9: printer tab network panel reads this PC's IPv4 and the firewall registry; give it fixed answers.
+NET=[("이더넷","192.168.0.25","192.168.0.1"),("Wi-Fi","192.168.10.7","")]
+FW={"profiles":[("도메인",True,False),("개인",True,False),("공용",False,True)],"service":True}
+d['_ni_ip_list']=lambda:list(NET)
+d['_ni_firewall']=lambda:dict(FW)
 errors=[]
 def fail(*args,**kwargs):
     errors.append("alert "+str(args))
@@ -56,6 +61,7 @@ class Printer(tk.Tk):
     self.open_cash_drawer=tk.BooleanVar(self,value=False)
     self.is_testing=False
     self.calls=[]
+    self.ip_ports=[]
     self.orig=tk.Frame(self)
     self.orig.pack()
  def report_callback_exception(self,*args):
@@ -73,7 +79,7 @@ class Printer(tk.Tk):
  def mark_port_success(self,port):self.status_text.set("성공")
  def mark_port_failed(self,port):self.status_text.set("실패")
  def start_test(self):self.calls.append('serial');self.result_text.set("전송 성공 포트\n\n"+self.selected_port.get())
- def start_ip_test(self):self.calls.append('ip')
+ def start_ip_test(self):self.calls.append('ip');self.ip_ports.append(self.ip_port.get())
  def start_all_test(self):self.calls.append('all')
  def open_device_manager(self):self.calls.append('devices')
 def pump(r,when=lambda:False,secs=.2):
@@ -152,6 +158,46 @@ def verify(r):
             if f:return f
     dev=find(app.printer.page,"장치 관리자")
     assert dev is not None and dev.winfo_ismapped()
+    # v9: 장치 관리자 sits in the middle of the result bar, PC IP and firewall to its right.
+    pg=app.printer
+    assert pump(r,lambda:pg.iplabel.cget("text")!="PC IP 확인 중",1.0)
+    assert pg.iplabel.cget("text")=="PC IP 192.168.0.25 외 1",pg.iplabel.cget("text")
+    assert pg.fwlabel.cget("text")=="방화벽 꺼짐: 공용",pg.fwlabel.cget("text")
+    bar=dev.master
+    mid=dev.winfo_rootx()+dev.winfo_width()/2-bar.winfo_rootx()
+    assert abs(mid-bar.winfo_width()/2)<bar.winfo_width()*0.12,(mid,bar.winfo_width())
+    assert pg.iplabel.winfo_rootx()>dev.winfo_rootx()+dev.winfo_width() and pg.fwlabel.winfo_rootx()>pg.iplabel.winfo_rootx()
+    assert pg.fwlabel.winfo_rootx()+pg.fwlabel.winfo_width()<=bar.winfo_rootx()+bar.winfo_width()+1
+    info=[]
+    real_info=d['_ds_mb'].showinfo
+    d['_ds_mb'].showinfo=lambda *a,**k:info.append(a)
+    pg.iplabel.event_generate("<Button-1>");pump(r,secs=.05)
+    d['_ds_mb'].showinfo=real_info
+    assert info and "192.168.0.1" in info[0][1] and "공용   꺼짐   (그룹 정책)" in info[0][1],info
+    # v9: port typed by hand under the 9100/5000 list.
+    assert tuple(pg.port.cget("values"))==("9100","5000","직접 입력")
+    r.ip_address.set("192.168.0.50")
+    pg.custom.set("8080")
+    assert r.ip_port.get()=="직접 입력"
+    grab(r,"printer_port")
+    pg.iptest.invoke()
+    assert r.ip_ports[-1]=="8080" and r.ip_port.get()=="직접 입력",r.ip_ports
+    warned=[]
+    real_warn=d['_ds_mb'].showwarning
+    d['_ds_mb'].showwarning=lambda *a,**k:warned.append(a)
+    for bad in ("0","65536",""):
+        pg.custom.set(bad);r.ip_port.set("직접 입력")
+        n=len(r.ip_ports);pg.iptest.invoke()
+        assert len(r.ip_ports)==n and warned,bad
+    d['_ds_mb'].showwarning=real_warn
+    pg.portentry.delete(0,"end");pg.portentry.insert(0,"12a3")
+    assert pg.custom.get()=="","letters must not be typed"
+    pg.custom.set("65535");pg.iptest.invoke();assert r.ip_ports[-1]=="65535"
+    r.ip_port.set("5000");pg.port_pick()
+    assert pg.custom.get()==""
+    pg.iptest.invoke();assert r.ip_ports[-1]=="5000"
+    r.ip_port.set("9100");r.ip_address.set("")
+    print("PASS v9 printer bar layout, PC IP, firewall, custom IP port")
     shown=[];opened=[]
     real=d['_dm_shell_execute'],d['_dm_mb']
     d['_dm_mb']=type("M",(),{"showerror":staticmethod(lambda *a,**k:shown.append(a))})
@@ -202,11 +248,15 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v8"
+    assert app.version.cget("text")=="v9"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
-    assert "프로그램 v8" in foot and "장비 데이터 v%d (프로그램 내장"%base in foot, foot
+    app.updater.checked=""
+    dv.show_versions()
+    right=dv.verinfo.cget("text")
+    assert right=="프로그램 v9 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
+    assert "켤 때마다 자동으로 확인합니다" in dv.datainfo._whole and "데이터 프로그램 내장" in dv.datainfo._whole, dv.datainfo._whole
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
     doc=_j.loads((HERE.parent/'src'/'fixture_devices_v2.json').read_text(encoding='utf-8'))
@@ -218,7 +268,7 @@ def verify(r):
     assert "v%d에서 v%d로"%(base,base+1) in msg, msg
     assert pump(r,lambda:dv.work is None,secs=2)
     assert len(dv.tables[3][1].get_children())==n+1==len(d['_DI_MODELS'])
-    assert "장비 데이터 v%d (GitHub 최신"%(base+1) in dv.datainfo._whole, dv.datainfo._whole
+    assert "장비 데이터 v%d · "%(base+1) in dv.verinfo.cget("text") and "GitHub 최신" in dv.datainfo._whole, dv.datainfo._whole
     assert dv.badge.cget("text")=="후보", dv.badge.cget("text")
     grab(r,'device_v7_data')
     d['_di_use'](d['_DI_BUILTIN'],"내장")
@@ -228,12 +278,20 @@ def verify(r):
     print("PASS v7: versions shown, data update applied and judged again")
     # v8: the startup check's outcome stays in the footer.
     app.updater.result="09:05 확인: 프로그램 최신, 데이터 최신"
+    app.updater.checked="2026-12-21 09:05"
     app.updater.notify()
-    assert dv.datainfo._whole.endswith(" · 09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
+    assert dv.datainfo._whole.startswith("09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
+    # v9: versions and the last update time bottom right, inside the window.
+    assert dv.verinfo.cget("text")=="프로그램 v9 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
+    pump(r,secs=.05)
+    page=dv.verinfo.winfo_toplevel()
+    assert dv.verinfo.winfo_rootx()+dv.verinfo.winfo_width()<=page.winfo_rootx()+page.winfo_width()
+    assert dv.verinfo.winfo_rootx()>dv.upbtn.winfo_rootx()
     grab(r,'device_v8_footer')
     app.updater.result=""
+    app.updater.checked=""
     app.updater.notify()
-    print("PASS v8: startup check result in the footer")
+    print("PASS v8/v9: startup check result, versions and update time in the footer")
     app.touch.start()
     pump(r)
     tr=app.touch.full
@@ -263,9 +321,9 @@ def verify(r):
     G=1024**3
     users=next(x for x in u.scope[0].dirs if x.name=='Users')
     appdata=users.dirs[0].dirs[0]
-    assert u.safety.parts=={0:1600*1024**2,1:800*1024**2}, u.safety.parts
-    assert u.safety.system==sum(int(a*G) for a in (34.3,15.9,8.5,1.02))+appdata.size-1600*1024**2, u.safety.system
-    assert u.safety.inside(d['_DSItem']('Users','C:\\Users',1,users))==2400*1024**2
+    assert u.safety.parts=={0:1800*1024**2,1:800*1024**2}, u.safety.parts   # v9: whole Temp
+    assert u.safety.system==sum(int(a*G) for a in (34.3,15.9,8.5,1.02))+appdata.size-1800*1024**2, u.safety.system
+    assert u.safety.inside(d['_DSItem']('Users','C:\\Users',1,users))==2600*1024**2
     u.draw_volume();u.query_now()
     pump(r)
     assert u.rows and u.rows[0].name=='Windows' and u.visible_total==u.scope[0].size
@@ -275,9 +333,9 @@ def verify(r):
     assert u.table.set('3','warn')==''
     assert u.table.set('4','warn')=='삭제 금지'
     texts=[u.map.itemcget(item,"text") for item in u.map.find_all() if u.map.type(item)=="text"]
-    assert "정리 가능 2.34 GB" in texts, texts
+    assert "정리 가능 2.54 GB" in texts, texts
     vtexts=[u.volbar.itemcget(item,"text") for item in u.volbar.find_all() if u.volbar.type(item)=="text"]
-    assert "2.34 GB 확보" in vtexts and "정리하면 최대 약" in vtexts, vtexts
+    assert "2.54 GB 확보" in vtexts and "정리하면 최대 약" in vtexts, vtexts
     fills={u.map.itemcget(item,"fill") for item in u.map.find_all() if u.map.type(item)=="rectangle"}
     assert fills & set(d['_DS_SAFE_FILL'][0]) and fills & set(d['_DS_SAFE_FILL'][1]), fills
     assert r.winfo_width()==800 and r.winfo_height()==(530 if r.small else 600), (r.winfo_width(),r.winfo_height())
@@ -379,15 +437,16 @@ def verify(r):
             self.days=days
             self.running=[]
             self.rows=[]
-            self.roots={0:"/Temp",2:"/INetCache/IE"}
+            self.roots={0:"/Temp",6:"/Windows/Temp",2:"/INetCache"}
             self.seen=self.skipped=self.count=self.removed_bytes=self.done=0
+            self.admin=False
             self.unavailable=[]
             self.stopped=False
         def collect(self,stop):
             for i in range(114):
-                kind=0 if i%3 else 2
-                n="cache_"+str(i)+(".tmp" if not kind else ".png")
-                self.rows.append((kind,entries(n,self.roots[kind]+"/test/"+n,(1,i,2300400//(i+1),0,0),1793000000-i*10000)))
+                kind=(0,6,2)[i%3]
+                n="cache_"+str(i)+(".png" if kind==2 else ".tmp")
+                self.rows.append((kind,entries(n,self.roots[kind]+("/IE/AB12CD34/" if kind==2 else "/test/")+n,(1,i,2300400//(i+1),0,0),1793000000-i*10000)))
             self.size=sum(row.size for k,row in self.rows)
             self.skipped=37
             return self
@@ -405,6 +464,24 @@ def verify(r):
     t.scan()
     assert pump(r,lambda:not t.work,1.5)
     assert len(t.rows)==114 and t.allbtn.winfo_ismapped() and not t.checked
+    assert not t.adminbtn.winfo_ismapped()
+    names_shown={t.list.set(i,"fn").split("  ·  ")[0] for i in t.list.get_children()}
+    assert names_shown=={"사용자 Temp","Windows Temp","인터넷 임시파일"},names_shown
+    # v9: Windows Temp needs administrator rights; the tab offers to open the program again that way.
+    t.base.admin=True;t.base.unavailable=[d['_CL_ADMIN_NOTE']]
+    t.need_admin(True);pump(r,secs=.05)
+    assert t.adminbtn.winfo_ismapped()
+    grab(r,'admin')
+    asked=[]
+    try:
+        d['_ds_mb'].askyesno=lambda *a,**kw:(asked.append(a) or True)
+        d['_cl_run_as_admin']=lambda hwnd:5
+        t.adminbtn.invoke()
+        assert asked and "관리자 권한으로 열지 않았습니다" in str(t.note["text"]) and r.winfo_exists()
+    finally:d['_ds_mb'].askyesno=lambda *a,**kw:False
+    t.need_admin(False);pump(r,secs=.05)
+    assert not t.adminbtn.winfo_ismapped()
+    print("PASS v9 temp locations shown and administrator prompt")
     t.some.invoke();assert len(t.checked)==100
     t.next.invoke();assert t.index==1
     t.allbtn.invoke();assert t.checked==set(range(114))

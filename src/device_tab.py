@@ -61,13 +61,15 @@ class _UIDevice:
         self.empty=_ui_label(box,"",14,False,_DS_NOTE,justify="center",anchor="center",bg="white")
         self.note=_ui_label(p,"",13,False,_DS_NOTE,width=1)
         self.note.grid(row=4,column=0,sticky="ew",pady=(7,0))
-        # v7: program and equipment data versions, with a manual update check.
+        # v9: the check runs by itself at every start; versions and the last update time sit bottom right.
         foot=_ui_frame(p)
         foot.grid(row=5,column=0,sticky="ew",pady=(6,0))
-        self.upbtn=_ui_button(foot,"업데이트 확인",lambda:self.updater and self.updater.start(True),"soft",13,pady=3,padx=10)
-        self.upbtn.pack(side="right")
-        self.datainfo=_ui_label(foot,"",13,False,_DS_NOTE,width=1)
-        self.datainfo.pack(side="left",fill="x",expand=True)
+        self.verinfo=_ui_label(foot,"",13,True,_DS_INK)
+        self.verinfo.pack(side="right")
+        self.upbtn=_ui_button(foot,"다시 확인",lambda:self.updater and self.updater.start(True),"plain",12,pady=1,padx=4)
+        self.upbtn.pack(side="left")
+        self.datainfo=_ui_label(foot,"",12,False,_DS_NOTE,width=1)
+        self.datainfo.pack(side="left",fill="x",expand=True,padx=(4,10))
         self.updater=None
         self.show_versions()
         self.fill_catalog()
@@ -141,10 +143,14 @@ class _UIDevice:
         updater.listeners.append(self.show_versions)
         self.show_versions()
     def show_versions(self):
-        text="프로그램 v%d · %s"%(_UP_VERSION,_up_data_label())
-        if self.updater and self.updater.work:text+=" · 업데이트 확인 중…"
-        elif self.updater and self.updater.result:text+=" · "+self.updater.result
-        _ui_clip(self.datainfo,text)
+        up=self.updater
+        when=up.checked if up and up.checked else "기록 없음"
+        self.verinfo.configure(text="프로그램 v%d · 장비 데이터 v%d · 갱신 %s"%(_UP_VERSION,_DI_DATA_VERSION,when))
+        src={"내장":"프로그램 내장","저장본":"전에 받은 최신본","최신":"GitHub 최신"}.get(_DI_DATA_SOURCE,_DI_DATA_SOURCE)
+        if up and up.work:text="업데이트 확인 중…"
+        elif up and up.result:text=up.result
+        else:text="켤 때마다 자동으로 확인합니다"
+        _ui_clip(self.datainfo,text+" · 데이터 "+src)
         self.upbtn.configure(state="disabled" if self.updater and (self.updater.work or self.updater.busy) else "normal")
     def data_changed(self):
         """New equipment data from GitHub: refill the list and judge this PC again."""

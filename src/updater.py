@@ -19,7 +19,7 @@ import urllib.parse as _up_parse
 import urllib.request as _up_url
 from tkinter import messagebox as _up_mb
 
-_UP_VERSION=8                     # this program's version; a release tag v8 (or 8, v7.1) is newer
+_UP_VERSION=9                     # this program's version; a release tag v10 (or 10, v9.1) is newer
 _UP_OWNER="good43381"
 _UP_REPO="sinsin-test"
 _UP_BRANCH="main"
@@ -326,6 +326,28 @@ def _up_load_cache(path=None):
     _di_use(parsed,"저장본")
     return True
 
+def _up_checked_path():
+    cache=_up_cache_path()
+    return _up_os.path.join(_up_os.path.dirname(cache),"checked.txt") if cache else None
+
+def _up_load_checked(path=None):
+    """v9: when GitHub was last reached (shown in the 장비확인 footer, also on an offline start)."""
+    path=path or _up_checked_path()
+    if not path:return ""
+    try:
+        with open(path,"r",encoding="utf-8") as f:text=f.read(40).strip()
+    except (OSError,ValueError):return ""
+    return text if _up_re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d",text) else ""
+
+def _up_save_checked(stamp,path=None):
+    path=path or _up_checked_path()
+    if not path:return False
+    try:
+        _up_os.makedirs(_up_os.path.dirname(path),exist_ok=True)
+        with open(path,"w",encoding="utf-8") as f:f.write(stamp)
+        return True
+    except OSError:return False
+
 def _up_save_cache(raw,path=None):
     path=path or _up_cache_path()
     if not path:return False
@@ -373,6 +395,7 @@ class _UPUpdater:
         self.busy=False
         self.listeners=[]
         self.result=""                  # v8: last check's outcome, shown in the 장비확인 footer
+        self.checked=_up_load_checked()  # v9: last time GitHub answered ("YYYY-MM-DD HH:MM"), kept between runs
         if self.auto:
             try:_up_thr.Thread(target=_up_cleanup,args=(_up_target(),),daemon=True).start()
             except Exception:pass
@@ -403,6 +426,9 @@ class _UPUpdater:
         job,self.work=self.work,None
         out=job.value or {"release_error":_UPError(job.error or "확인하지 못했습니다.")}
         data_msg=self.apply_data(out)
+        if "data" in out:
+            self.checked=_up_time.strftime("%Y-%m-%d %H:%M")
+            _up_save_checked(self.checked)
         rel=out.get("release")
         self.result=self.summary(out,rel)
         self.notify()
@@ -443,10 +469,8 @@ class _UPUpdater:
             self.root.after(5000,lambda:self.offer(rel,data_msg))
             return
         self.asked.add(rel["tag"])
-        notes="\n".join(rel["notes"])
-        msg=("새 버전 %s이 있습니다. 지금 버전은 v%d입니다.\n\n%s%s받는 동안 잠시 기다려 주세요. 바꾼 뒤 프로그램이 다시 시작됩니다.\n\n지금 업데이트할까요?"
-             %(rel["tag"],_UP_VERSION,notes+"\n\n" if notes else "",(data_msg+"\n\n") if self.manual and data_msg else ""))
-        if not _up_mb.askyesno("프로그램 업데이트",msg,parent=self.root):return
+        # v9 (user's decision "바로 변경하는걸로해줘"): no question; download, swap and restart right away.
+        # Still waits while a printer test runs, and still checks size, SHA256 and 32/64-bit before swapping.
         self.install(rel)
     def open_page(self,url):
         try:_up_os.startfile(url)

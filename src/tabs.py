@@ -1,3 +1,11 @@
+_UI_CUSTOM="직접 입력"
+def _ui_port_value(text):
+    """v9: a port typed by hand. 1-65535 in plain digits, otherwise None."""
+    text=(text or "").strip()
+    if not _tp_re.fullmatch(r"[0-9]{1,5}",text):return None
+    port=int(text)
+    return port if 1<=port<=65535 else None
+
 class _UIPrinter(_UIQuickPrint):
     def __init__(self,root,host):
         self.root=root
@@ -66,7 +74,7 @@ class _UIPrinter(_UIQuickPrint):
         ip.columnconfigure(0,weight=1)
         ip.rowconfigure(2,weight=1)
         _ui_label(ip,"IP 프린터",17,True).grid(row=0,column=0,sticky="w",pady=(2,0))
-        _ui_label(ip,"예시  192.168.0.100   ·   기본 포트 9100",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",pady=(5,8))
+        _ui_label(ip,"예시  192.168.0.100   ·   기본 포트 9100",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",pady=(5,8 if not _UI_SHORT else 4))
         entries=_ui_frame(ip)
         entries.grid(row=2,column=0,sticky="ew")
         entries.columnconfigure(0,weight=1)
@@ -74,18 +82,39 @@ class _UIPrinter(_UIQuickPrint):
             _ui_label(entries,txt,13,True).grid(row=0,column=col,sticky="w",pady=(0,5))
         self.ip=_ds_ttk.Entry(entries,textvariable=root.ip_address,width=10,font=_ui_font(15),style="SS.TEntry")
         self.ip.grid(row=1,column=0,sticky="ew",padx=(0,7))
-        self.port=_ui_combo(entries,["9100","5000"],textvariable=root.ip_port,width=6)
+        self.port=_ui_combo(entries,["9100","5000",_UI_CUSTOM],textvariable=root.ip_port,width=8)
         self.port.grid(row=1,column=1,sticky="ew")
-        self.iptest=_ui_button(ip,"IP 출력 테스트",lambda:self.normal_print(root.start_ip_test),"primary")
-        self.iptest.grid(row=3,column=0,sticky="ew",pady=(9,0))
+        # v9: any other port, typed by hand under the list (1-65535).
+        self.custom=_ds_tk.StringVar(value="")
+        digits=(self.page.register(lambda v:bool(_tp_re.fullmatch(r"[0-9]{0,5}",v))),"%P")
+        _ui_label(entries,"직접 입력",13,True,_DS_NOTE).grid(row=2,column=0,sticky="e",padx=(0,7),pady=(5,0))
+        self.portentry=_ds_ttk.Entry(entries,textvariable=self.custom,width=8,font=_ui_font(15),style="SS.TEntry",
+                                     validate="key",validatecommand=digits)
+        self.portentry.grid(row=2,column=1,sticky="ew",pady=(5,0))
+        self.custom.trace_add("write",lambda *a:self.custom.get() and root.ip_port.get()!=_UI_CUSTOM and root.ip_port.set(_UI_CUSTOM))
+        self.port.bind("<<ComboboxSelected>>",self.port_pick)
+        self.iptest=_ui_button(ip,"IP 출력 테스트",self.ip_print,"primary")
+        self.iptest.grid(row=3,column=0,sticky="ew",pady=(6 if _UI_SHORT else 9,0))
         result=_ui_card(page,16)
         result.grid(row=2,column=0,sticky="nsew",pady=(gutter,0))
         result.columnconfigure(0,weight=1)
         result.rowconfigure(2,weight=1)
         bar=_ui_frame(result)
         bar.grid(row=0,column=0,sticky="ew")
-        _ui_label(bar,"테스트 결과",16,True).pack(side="left")
-        _ui_button(bar,"장치 관리자",lambda:root.open_device_manager(),"plain",13,padx=3,pady=2).pack(side="right")
+        # v9: 장치 관리자 in the middle; this PC's IP and the firewall state (read only) on the right.
+        bar.columnconfigure(0,weight=1,uniform="bar")
+        bar.columnconfigure(2,weight=1,uniform="bar")
+        _ui_label(bar,"테스트 결과",16,True).grid(row=0,column=0,sticky="w")
+        self.devices=_ui_button(bar,"장치 관리자",lambda:root.open_device_manager(),"plain",13,padx=3,pady=2)
+        self.devices.grid(row=0,column=1)
+        net=_ui_frame(bar)
+        net.grid(row=0,column=2,sticky="e")
+        self.fwlabel=_ui_label(net,"방화벽 확인 중",12,True,_DS_NOTE,cursor="hand2")
+        self.fwlabel.pack(side="right")
+        self.iplabel=_ui_label(net,"PC IP 확인 중",12,True,_DS_INK,cursor="hand2")
+        self.iplabel.pack(side="right",padx=(0,10))
+        for w in (self.iplabel,self.fwlabel):w.bind("<Button-1>",lambda e:self.net_detail())
+        self.net=([],{})
         self.status=_ui_label(result,"",13,False,_DS_NOTE,textvariable=root.status_text,wraplength=665)
         self.status.grid(row=1,column=0,sticky="ew",pady=(3,6))
         box=_ui_frame(result,"#F1F7F6")
@@ -100,6 +129,34 @@ class _UIPrinter(_UIQuickPrint):
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=max(150,e.width-5)))
         _ui_label(page,"전송 결과와 실제 출력이 다를 수 있습니다. 영수증에서 출력 상태를 확인해 주세요.",
                   13,False,_DS_NOTE).grid(row=3,column=0,sticky="w",pady=(7,0))
+    def port_pick(self,e=None):
+        if self.root.ip_port.get()==_UI_CUSTOM:self.portentry.focus_set()
+        else:self.custom.set("")
+    def ip_print(self):
+        r=self.root
+        if r.is_testing or self.fastjob:return
+        if r.ip_port.get()!=_UI_CUSTOM:return self.normal_print(r.start_ip_test)
+        port=_ui_port_value(self.custom.get())
+        if port is None:
+            _ds_mb.showwarning("포트 확인","포트 번호를 1부터 65535 사이의 숫자로 입력해 주세요.",parent=r)
+            self.portentry.focus_set()
+            return
+        # The printer module reads the port from ip_port when the test starts; show the list choice again after.
+        r.ip_port.set(str(port))
+        try:self.normal_print(r.start_ip_test)
+        finally:r.ip_port.set(_UI_CUSTOM)
+    def net_refresh(self):
+        try:ips=_ni_ip_list()
+        except Exception:ips=[]
+        try:fw=_ni_firewall()
+        except Exception:fw={"profiles":[],"service":None}
+        self.net=(ips,fw)
+        self.iplabel.configure(text=_ni_ip_text(ips))
+        text,tone=_ni_fw_text(fw)
+        self.fwlabel.configure(text=text,fg={"ok":_DS_ACC,"warn":_UI_WARN}.get(tone,_DS_NOTE))
+    def net_detail(self):
+        self.net_refresh()
+        _ds_mb.showinfo("PC IP · 방화벽",_ni_detail(*self.net),parent=self.root)
     def show_result(self,*_):
         self.log.configure(state="normal")
         self.log.delete("1.0","end")
@@ -117,5 +174,6 @@ class _UIPrinter(_UIQuickPrint):
         r.selected_port.trace_add("write",self.select_update)
         try:r.refresh_ports()
         except Exception as exc:r.status_text.set("포트 새로고침 오류  "+str(exc))
+        r.after(250,self.net_refresh)
 
 # v4: the touch tab became the 장비확인 tab (device_tab.py, _UIDevice).

@@ -7,12 +7,12 @@ SRC=pathlib.Path(__file__).with_name("updater.py").read_text(encoding="utf-8")
 class OneAsset(unittest.TestCase):
     def test_single_asset_name(self):
         self.assertEqual(ctx["_UP_ASSET"],"sinsin-test.exe")
-        self.assertEqual(ctx["_UP_UA"],"sinsin-test-updater/8")
+        self.assertEqual(ctx["_UP_UA"],"sinsin-test-updater/9")
         for name in ("_UP_X86","_UP_ARCH"):self.assertNotIn(name,ctx)
     def test_stray_x86_line_hidden_but_not_used(self):
         other="b"*64
         body="새 기능 설명\nSHA256: %s\nSHA256-x86: %s"%(U.SHA,other)
-        info=ctx["_up_check"](U.api(U.release("v9",body=body)))
+        info=ctx["_up_check"](U.api(U.release("v10",body=body)))
         self.assertEqual((info["sha256"],info["notes"]),(U.SHA,["새 기능 설명"]))
 
 class Machine(unittest.TestCase):
@@ -22,7 +22,7 @@ class Machine(unittest.TestCase):
         pathlib.Path(self.exe).write_bytes(b"MZ old")
     def tearDown(self):shutil.rmtree(self.dir,ignore_errors=True)
     def install(self,payload,os_bits):
-        info=dict(ctx["_up_check"](U.api(U.release("v9"))),sha256=hashlib.sha256(payload).hexdigest(),size=len(payload))
+        info=dict(ctx["_up_check"](U.api(U.release("v10"))),sha256=hashlib.sha256(payload).hexdigest(),size=len(payload))
         def fetch(url,hosts,accept,limit,sink=None,progress=None,timeout=6):
             sink.write(payload)
             return None,hashlib.sha256(payload).hexdigest(),len(payload)
@@ -36,7 +36,7 @@ class Machine(unittest.TestCase):
         self.assertIsNone(bits(b"MZ"))
     def test_32bit_exe_goes_on_both(self):
         for os_bits in (32,64):
-            new=U.pe(0x14C,b"v9 %d "%os_bits*50)
+            new=U.pe(0x14C,b"v10 %d "%os_bits*50)
             self.install(new,os_bits)
             self.assertEqual(pathlib.Path(self.exe).read_bytes(),new)
     def test_64bit_exe_never_on_32bit_windows(self):
@@ -87,14 +87,14 @@ class Startup(unittest.TestCase):
         self.assertIn("root.after(300,self.updater.start)",shell)
     def test_result_latest(self):
         base=ctx["_DI_DATA_VERSION"]
-        up=self.run_check(U.data_doc(base+1),U.release("v8"),manual=False)
+        up=self.run_check(U.data_doc(base+1),U.release("v9"),manual=False)
         self.assertEqual(self.msgs,[])
         self.assertRegex(up.result,r"^\d\d:\d\d 확인: 프로그램 최신, 데이터 최신$")
         self.assertEqual(self.changed,[1])                              # new data: the PC is judged again
     def test_result_newer_program(self):
-        up=self.run_check(U.data_doc(1),U.release("v9"),manual=False)
-        self.assertIn("새 버전 v9 있음",up.result)
-        self.assertEqual([m[0] for m in self.msgs],["ask"])
+        up=self.run_check(U.data_doc(1),U.release("v10"),manual=False)
+        self.assertIn("새 버전 v10 있음",up.result)
+        self.assertEqual([m[0] for m in self.msgs],["install"])      # v9: no question
     def test_offline_is_a_quiet_note(self):
         off=ctx["_UPError"]("인터넷에 연결할 수 없습니다.","offline")
         up=self.run_check(off,off,manual=False)

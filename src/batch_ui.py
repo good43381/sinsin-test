@@ -21,7 +21,7 @@ class _UIBatch:
         w.columnconfigure(0,weight=1)
         w.rowconfigure(2,weight=1)
         _ui_label(w,"임시파일 일괄 정리",20,True).grid(row=0,column=0,sticky="w",padx=16,pady=(12,3))
-        _ui_label(w,owner.age.get()+"  ·  사용자 Temp 하위 폴더 및 웹 캐시  ·  Windows 및 다운로드 폴더 제외",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",padx=16,pady=(0,11))
+        _ui_label(w,owner.age.get()+"  ·  사용자·Windows Temp, 인터넷 임시파일, 웹 캐시  ·  다운로드 폴더 제외",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",padx=16,pady=(0,11))
         card=_ui_card(w,10)
         card.grid(row=2,column=0,sticky="nsew",padx=16)
         card.columnconfigure(0,weight=1)
@@ -175,6 +175,7 @@ class _UIBatch:
             if b.running:status+="  ·  사용 중 등  "+", ".join(b.running)
             if b.unavailable:status+="   ·   확인 불가  "+", ".join(b.unavailable)
             _ui_clip(self.info,status)
+            if getattr(b,"admin",False):self.owner.need_admin(True)
             if not b.rows:
                 self.warn.configure(text="정리할 수 있는 임시파일이 없습니다." if b.roots else "임시 폴더를 확인할 수 없습니다.",fg=_DS_NOTE)
                 return
@@ -185,9 +186,10 @@ class _UIBatch:
         self.stage="finished"
         self.confirm.pack_forget()
         self.summary=f"일괄 정리   ·   삭제 {b.count:,}개  ({_ds_size(b.removed_bytes)})   ·   미처리 {len(self.chosen)-b.count:,}개   ·   검사 제외 {b.skipped:,}개"
+        if getattr(b,"folders",0):self.summary+=f"   ·   빈 폴더 {b.folders:,}개 정리"
         self.total.configure(text="정리 중지" if b.stopped or job.error else "정리 완료")
         self.warn.configure(text=job.error or self.summary,fg=_UI_WARN if job.error else _DS_ACC)
-        _ui_clip(self.where,"사용 중이거나 파일 확인에 실패한 항목은 남아 있을 수 있습니다.")
+        _ui_clip(self.where,"사용 중이거나 읽기 전용인 파일은 남아 있을 수 있습니다.")
         self.table.configure(displaycolumns=("category","file","size"))
         self.table.heading("file",text="작업 결과")
         self.table.heading("size",text="삭제 용량")

@@ -1,3 +1,32 @@
+_CL_BANNER="사용자·Windows Temp와 인터넷 임시파일 폴더 안의 파일, 웹 캐시를 찾습니다. 사용 중인 파일은 건너뜁니다."
+_CL_BANNER_SHORT="사용자·Windows Temp, 인터넷 임시파일 안의 파일과 웹 캐시"
+def _cl_is_admin():
+    try:return bool(_ds_ct.WinDLL("shell32").IsUserAnAdmin())
+    except (AttributeError,OSError):return False
+
+def _cl_run_as_admin(hwnd,shell=None):
+    """v9: start this program again with the Windows administrator prompt (UAC).
+    Returns 0 when Windows started it, otherwise the ShellExecute code (5 = the user said no)."""
+    import sys
+    if _ds_os.name!="nt" or not getattr(sys,"frozen",False):raise OSError("설치된 프로그램 파일에서만 사용할 수 있습니다.")
+    exe=sys.executable
+    keep=dict(_ds_os.environ)
+    # When UAC is off Windows starts the copy directly with this environment; it must unpack itself again.
+    for k in list(_ds_os.environ):
+        if k.startswith("_PYI") or k in ("_MEIPASS2","_MEIPASS"):_ds_os.environ.pop(k,None)
+    _ds_os.environ["PYINSTALLER_RESET_ENVIRONMENT"]="1"
+    try:
+        if shell is None:
+            shell=_ds_ct.WinDLL("shell32",use_last_error=True).ShellExecuteW
+            shell.argtypes=[_ds_ct.c_void_p,_ds_ct.c_wchar_p,_ds_ct.c_wchar_p,_ds_ct.c_wchar_p,_ds_ct.c_wchar_p,_ds_ct.c_int]
+            shell.restype=_ds_ct.c_void_p
+        code=shell(hwnd,"runas",exe,None,_ds_os.path.dirname(exe),1)
+        code=int(code or 0)
+        return 0 if code>32 else (code or 1)
+    finally:
+        _ds_os.environ.clear()
+        _ds_os.environ.update(keep)
+
 class _UIClean:
     def __init__(self,root,host,disk):
         self.root,self.disk=root,disk
@@ -26,6 +55,8 @@ class _UIClean:
         self.preview=None
         self.batchbtn=_ui_button(banner,"임시파일 일괄 정리",self.bulk,"navy",13,padx=11,pady=5)
         self.batchbtn.pack(side="right",padx=5,pady=5)
+        # v9: shown only when C:\Windows\Temp could not be read without administrator rights.
+        self.adminbtn=_ui_button(banner,"관리자 권한으로 다시 열기",self.elevate,"soft",13,padx=9,pady=5)
         self.protect=_ui_label(banner,"",13,True,_DS_ACC,width=1)
         self.protect.pack(side="left",fill="x",expand=True,padx=11,pady=8)
         card=_ui_card(self.page,12)
@@ -87,11 +118,12 @@ class _UIClean:
         self.list.delete(*self.list.get_children())
         self.pages.pack_forget()
         self.title.configure(text="정리 후보")
+        if self.group!=0:self.need_admin(False)
         if self.group==0:
             self.some.pack(side="right")
             self.allbtn.pack(side="right",padx=(0,6))
             self.batchbtn.pack(side="right",padx=5,pady=5)
-            self.protect.configure(text="사용자 Temp와 웹 캐시를 찾습니다. 실행 중인 브라우저와 Windows 폴더는 제외합니다.")
+            self.protect.configure(text=_CL_BANNER)
             self.note.configure(text="전체 선택은 모든 페이지에 적용됩니다. 일괄 정리에서는 목록을 확인한 후 영구 삭제할 수 있습니다.")
         else:
             self.some.pack_forget()
@@ -105,7 +137,7 @@ class _UIClean:
         self.count()
     def show_path(self):
         if not self.group:
-            txt="Temp 하위 폴더  ·  Chrome, Edge, Firefox, IE 웹 캐시"
+            txt="사용자 Temp  ·  Windows Temp  ·  인터넷 임시파일  ·  Chrome, Edge, Firefox 캐시"
             if self.rows:txt="파일을 선택하면 여기에 전체 경로가 표시됩니다."
         else:txt=self.base or "파일 형식 확인을 위해 후보 파일의 앞부분만 읽습니다."
         _ui_clip(self.fileinfo,txt)
@@ -148,6 +180,30 @@ class _UIClean:
             if self.base.running:msg+="   ·   실행 중이거나 확인 불가  "+", ".join(self.base.running)
             if self.base.unavailable:msg+="   ·   경로 확인 불가  "+", ".join(self.base.unavailable)
             self.note.configure(text=msg,wraplength=670)
+            self.need_admin(getattr(self.base,"admin",False))
+    def need_admin(self,show):
+        if show and not _cl_is_admin():
+            if not self.adminbtn.winfo_ismapped():self.adminbtn.pack(side="right",padx=(5,0),pady=5,after=self.batchbtn)
+            self.protect.configure(text=_CL_BANNER_SHORT)
+        else:
+            self.adminbtn.pack_forget()
+            if self.group==0:self.protect.configure(text=_CL_BANNER)
+    def elevate(self):
+        if self.busy or self.work or getattr(self.root,"is_testing",False):return
+        q=("Windows Temp(Windows 폴더 안의 임시 폴더)는 관리자 권한으로 열어야 확인하고 정리할 수 있습니다.\n\n"
+           "관리자 권한으로 프로그램을 다시 열까요? 지금 창은 닫힙니다.")
+        if not _ds_mb.askyesno("관리자 권한",q,parent=self.root):return
+        try:code=_cl_run_as_admin(self.root.winfo_id())
+        except OSError as exc:
+            _ds_mb.showwarning("관리자 권한",_ds_display(exc),parent=self.root)
+            return
+        if code:
+            self.note.configure(text="관리자 권한으로 열지 않았습니다. Windows Temp는 건너뛰고 나머지 위치만 정리합니다." if code==5
+                                else f"관리자 권한으로 다시 열지 못했습니다. (코드 {code})")
+            return
+        app=getattr(self.root,"_ss_app",None)
+        if app:app.close()
+        else:self.root.destroy()
     def count(self):
         n=len(self.checked)
         size=sum(self.rows[k].size for k in self.checked)

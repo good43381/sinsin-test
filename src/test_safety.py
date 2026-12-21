@@ -53,16 +53,18 @@ class Safety(unittest.TestCase):
                 self.assertFalse(ctx["_cl_allowed_header"](ext,header),(ext,header))
     def test_real_scan(self):
         for k in [0,1]:
-            for n,x in {"ok.tmp":b"x","가나다.TEMP":b"piece","offline.cache":b"", "계약서.pdf":b"%PDF-1.7", "내역.csv":b"1,2","note.txt":b"ok",
+            sample={"ok.tmp":b"x","가나다.TEMP":b"piece","offline.cache":b"", "계약서.pdf":b"%PDF-1.7", "내역.csv":b"1,2","note.txt":b"ok",
                         "run.exe":b"MZ","w.sys":b"sys","w.dll":b"MZ","ie.lnk":b"link","batch.cmd":b"rem", "bad.msi":b"installer",
                         "fake.pdf":b"MZ","fake.tmp":b"MZ","fake.txt":b"MZ","fake.exe.TMP":b"abc", "bad.tmp":b"@echo off","setup.cache":b"x",
-                        "driver.sys.cache":b"x", "other.txt":b"PK\x03\x04", "run.zip":b"PK\x03\x04", "driver.dll.tmp":b"x"}.items():
+                        "driver.sys.cache":b"x", "other.txt":b"PK\x03\x04", "run.zip":b"PK\x03\x04", "driver.dll.tmp":b"x"}
+            for n,x in sample.items():
                 self.add(k,n,x)
-        for k,allowed in [(0,{"ok.tmp","가나다.TEMP","offline.cache","nested.tmp"}),(1,{"계약서.pdf","내역.csv","note.txt"})]:
+        # v9 (user's decision): user Temp is emptied whole; Downloads keeps its strict rules.
+        for k,allowed in [(0,set(sample)|{"nested.tmp","nested.pdf"}),(1,{"계약서.pdf","내역.csv","note.txt"})]:
             base,files,skipped=self.scan(k)
             self.assertEqual({r.name for r in files},allowed)
             self.assertEqual([r.size for r in files],sorted([r.size for r in files],reverse=True))
-            self.assertGreater(skipped,12)
+            if k==1:self.assertGreater(skipped,12)
             self.assertEqual("nested.tmp" in allowed,k==0)
     def test_links(self):
         other=self.add(2,"protected.txt",b"keep")
@@ -70,7 +72,7 @@ class Safety(unittest.TestCase):
             (self.dirs[1]/"outside.txt").symlink_to(other)
             os.link(other,self.dirs[0]/"link.tmp")
         except OSError as e:self.skipTest(str(e))
-        self.assertEqual([r.name for r in self.scan(0)[1]],["nested.tmp"])
+        self.assertEqual(sorted(r.name for r in self.scan(0)[1]),["nested.pdf","nested.tmp"])   # not the hard link
         self.assertFalse(self.scan(1)[1])
     def test_review(self):
         pdf=self.add(1,"item.pdf",b"%PDF-1.7")

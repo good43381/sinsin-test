@@ -19,6 +19,7 @@ class DiskV2(unittest.TestCase):
             "Users/pos/AppData/Local/Temp/keep.docx.tmp":1*MB,
             "Users/pos/AppData/Local/Temp/sub/b.tmp":1*MB,
             "Users/pos/AppData/Local/Temp/setup_x/c.tmp":1*MB,
+            "Users/pos/AppData/Local/Temp/_MEI12345/python314.dll":1*MB,
             "Users/pos/AppData/Local/Google/Chrome/User Data/Default/Cache/Cache_Data/0123456789abcdef_0":1*MB,
             "Users/pos/AppData/Local/Google/Chrome/User Data/Default/Cache/Cache_Data/index":1*MB,
             "Users/pos/AppData/Roaming/set.ini":1*MB,
@@ -48,16 +49,16 @@ class DiskV2(unittest.TestCase):
             node=nxt
         return ctx["_DSItem"](path.name,str(path),node.size,node)
     def test_estimate_uses_cleanup_rules(self):
-        # Temp: a1b2.tmp, debug.log, sub/b.tmp. Not ~lock.tmp, keep.docx.tmp or the setup_ folder.
-        self.assertEqual(self.safe.parts[0],4*MB)
+        # v9: everything in Temp (7 MB) except a running program's _MEI folder.
+        self.assertEqual(self.safe.parts[0],7*MB)
         self.assertEqual(self.safe.parts[1],2*MB)       # 안내.pdf only, top level only
         self.assertEqual(self.safe.parts[3],1*MB)       # recognized cache entry only
         self.assertNotIn(4,self.safe.parts)             # not scanned: no guess
-        self.assertEqual(self.safe.cleanable,7*MB)
+        self.assertEqual(self.safe.cleanable,10*MB)
     def test_system_and_user(self):
         appdata=self.item("Users/pos/AppData").size
-        self.assertEqual(self.safe.system,5*MB+3*MB+3*MB+appdata-5*MB)
-        self.assertEqual(self.safe.userdata,self.scan.root.size-self.safe.system-7*MB)
+        self.assertEqual(self.safe.system,5*MB+3*MB+3*MB+appdata-8*MB)
+        self.assertEqual(self.safe.userdata,self.scan.root.size-self.safe.system-10*MB)
         self.assertTrue(self.safe.whole_drive() is False)
     def test_kinds(self):
         k=lambda rel:self.safe.kind_of(self.item(rel))
@@ -68,14 +69,15 @@ class DiskV2(unittest.TestCase):
         self.assertEqual(k("POS_Backup"),1)
         self.assertEqual(k("Users/pos/AppData/Local/Temp"),2)
         self.assertEqual(k("Users/pos/AppData/Local/Temp/sub"),2)
-        self.assertEqual(k("Users/pos/AppData/Local/Temp/setup_x"),1)
+        self.assertEqual(k("Users/pos/AppData/Local/Temp/setup_x"),2)
+        self.assertEqual(k("Users/pos/AppData/Local/Temp/_MEI12345"),1)
         self.assertEqual(k("Users/pos/AppData/Local/Temp/a1b2.tmp"),2)
-        self.assertEqual(k("Users/pos/AppData/Local/Temp/~lock.tmp"),1)
+        self.assertEqual(k("Users/pos/AppData/Local/Temp/~lock.tmp"),2)
         self.assertEqual(k("Users/pos/Downloads"),2)
         self.assertEqual(k("Users/pos/Downloads/tool.exe"),1)
         self.assertEqual(k("Users/pos/Downloads/old"),1)
-        self.assertEqual(self.safe.inside(self.item("Users")),7*MB)
-        self.assertEqual(self.safe.inside(self.item("Users/pos/AppData/Local")),5*MB)
+        self.assertEqual(self.safe.inside(self.item("Users")),10*MB)
+        self.assertEqual(self.safe.inside(self.item("Users/pos/AppData/Local")),8*MB)
         self.assertEqual(self.safe.inside(self.item("POS_Backup")),0)
         self.assertIsNone(self.safe.kind_of(ctx["_DSItem"]("기타 3개","",1,other=2)))
     def test_segments(self):
