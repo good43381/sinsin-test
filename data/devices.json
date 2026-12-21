@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "data_version": 8,
+  "data_version": 9,
   "min_app": 7,
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "brands": {
     "아임유": ["IMU", "IMUPOS", "아임유"],
     "빅솔론": ["BIXOLON", "빅솔론"]
@@ -86,6 +86,22 @@
       "verdict": "사용자 실측: J200 키오스크 버전 (15인치)",
       "note": "실측 장비: O.E.M / ADMB-9100P 보드, Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 터치는 조건에 안 넣음). J100과 CPU·BIOS 번호·화면이 같지만 보드 이름(J100은 EIBD-SGA)으로 구분.",
       "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 'J200기반 15인치 키오스크 J200', '키오스크 버전으로 해줘', 제조사는 사용자 말 '아임유'"
+    },
+    {
+      "maker": "PS",
+      "name": "키오스크",
+      "kind": "키오스크",
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "세로 1080×1920",
+      "res": [[1920, 1080]],
+      "touch": ["ILITEK"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "O.E.M."], ["SystemProductName", "O.E.M."], ["BaseBoardManufacturer", "O.E.M."], ["BaseBoardProduct", "O.E.M."], ["BIOSVendor", "American Megatrends International, LLC."], ["BIOSVersion", "S740B003A-PSPLUS"], ["BIOSReleaseDate", "01/22/2025"]],
+      "bios": [["BIOSVersion", "S740B003A-PSPLUS"], ["BIOSReleaseDate", "01/22/2025"]],
+      "verdict": "사용자 실측: PS 키오스크",
+      "note": "실측 장비: 본체·보드 정보가 모두 O.E.M.인 일반 보드라 BIOS 버전(S740B003A-PSPLUS)과 날짜(01/22/2025)까지 맞아야 확인. Celeron J6412, Windows 10 IoT Enterprise LTSC 2021 64비트, 세로 1080×1920, COM 6개, ILITEK 터치 222A:0001. 제조사는 아직 모름(화면에는 'PS 키오스크'). BIOS가 업데이트되면 후보로만 나옴",
+      "source": "사용자 장비 실측 (2026-12-21, 'PC 정보 복사' 결과); 이름은 사용자 말 'PS 키오스크'"
     }
   ]
 }
