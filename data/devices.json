@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "data_version": 11,
+  "data_version": 12,
   "min_app": 7,
   "updated": "2026-12-22",
   "brands": {
@@ -81,10 +81,10 @@
       "screen": "15\" 1024×768",
       "res": [[1024, 768]],
       "com": 6,
-      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "ADMB-9100P"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "ADMB-9100P"], ["BIOSVendor", "American Megatrends Inc."]],
+      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "ADMB-9100P"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "ADMB-9100P"], ["BIOSVendor", "American Megatrends Inc."], ["BIOSReleaseDate", "09/23/2021"]],
       "bios": [["BIOSVersion", "5.6.5"], ["BIOSReleaseDate", "09/23/2021"]],
       "verdict": "사용자 실측: J200 키오스크 버전 (15인치)",
-      "note": "실측 장비: O.E.M / ADMB-9100P 보드, Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 터치는 조건에 안 넣음). J100과 CPU·BIOS 번호·화면이 같지만 보드 이름(J100은 EIBD-SGA)으로 구분.",
+      "note": "실측 장비: O.E.M / ADMB-9100P 보드, Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 터치는 조건에 안 넣음). J100과 CPU·BIOS 번호·화면이 같지만 보드 이름(J100은 EIBD-SGA)으로 구분. 같은 보드의 'J200 (POS 버전)'(BIOS 날짜 11/05/2020)과는 BIOS 날짜(09/23/2021)로 구분, 날짜가 다르면 후보로만 나옴.",
       "source": "사용자 장비 실측 (2026-12-18, 'PC 정보 복사' 결과); 이름은 사용자 말 'J200기반 15인치 키오스크 J200', '키오스크 버전으로 해줘', 제조사는 사용자 말 '아임유'"
     },
     {
@@ -118,6 +118,20 @@
       "verdict": "사용자 실측: PS플러스 SP10 키오스크",
       "note": "실측 장비: 본체·보드 정보가 모두 O.E.M.인 일반 보드라 BIOS 버전(S740B003B-PSPLUS)과 날짜(01/22/2025)까지 맞아야 확인. 'PS플러스 키오스크'(BIOS S740B003A-PSPLUS)와 CPU·화면·터치·날짜가 같고 BIOS 버전 끝 글자(A/B)로 구분. Celeron J6412, Windows 10 IoT Enterprise LTSC 2021 64비트, 세로 1080×1920, COM 6개, ILITEK 터치 222A:0001, TSC TDP-247 라벨 프린터(USB). BIOS가 업데이트되면 후보로만 나옴",
       "source": "사용자 장비 실측 (2026-12-22, 'PC 정보 복사' 결과); 이름은 사용자 말 'PS플러스에 sp10키오스크 모델로 넣어줘'"
+    },
+    {
+      "maker": "아임유",
+      "name": "J200 (POS 버전)",
+      "kind": "POS",
+      "cpu": ["J1900"],
+      "cpu_label": "Celeron J1900",
+      "res": [[1024, 768]],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "ADMB-9100P"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "ADMB-9100P"], ["BIOSVendor", "American Megatrends Inc."], ["BIOSReleaseDate", "11/05/2020"]],
+      "bios": [["BIOSVersion", "5.6.5"], ["BIOSReleaseDate", "11/05/2020"]],
+      "verdict": "사용자 실측: J200 POS",
+      "note": "실측 장비: O.E.M / ADMB-9100P 보드(본체 버전 1.7), Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 조건에 안 넣음). 'J200 (키오스크 버전)'과 보드·CPU·화면·BIOS 번호가 같아 BIOS 날짜(11/05/2020)로 구분. BIOS가 업데이트되면 후보로만 나옴",
+      "source": "사용자 장비 실측 (2026-12-22, 'PC 정보 복사' 결과); 이름은 사용자 말 'J200 포스 넣어줘'"
     }
   ]
 }
