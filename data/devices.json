@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "data_version": 10,
+  "data_version": 11,
   "min_app": 7,
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "brands": {
     "아임유": ["IMU", "IMUPOS", "아임유"],
     "빅솔론": ["BIXOLON", "빅솔론"]
@@ -102,6 +102,22 @@
       "verdict": "사용자 실측: PS플러스 키오스크",
       "note": "실측 장비: 본체·보드 정보가 모두 O.E.M.인 일반 보드라 BIOS 버전(S740B003A-PSPLUS)과 날짜(01/22/2025)까지 맞아야 확인. Celeron J6412, Windows 10 IoT Enterprise LTSC 2021 64비트, 세로 1080×1920, COM 6개, ILITEK 터치 222A:0001. 제조사 PS플러스(화면에는 'PS플러스 키오스크'). BIOS가 업데이트되면 후보로만 나옴",
       "source": "사용자 장비 실측 (2026-12-21, 'PC 정보 복사' 결과); 이름은 사용자 말 'PS 키오스크', 제조사는 사용자 말 'PS플러스'"
+    },
+    {
+      "maker": "PS플러스",
+      "name": "SP10 키오스크",
+      "kind": "키오스크",
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "screen": "세로 1080×1920",
+      "res": [[1920, 1080]],
+      "touch": ["ILITEK"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "O.E.M."], ["SystemProductName", "O.E.M."], ["BaseBoardManufacturer", "O.E.M."], ["BaseBoardProduct", "O.E.M."], ["BIOSVendor", "American Megatrends International, LLC."], ["BIOSVersion", "S740B003B-PSPLUS"], ["BIOSReleaseDate", "01/22/2025"]],
+      "bios": [["BIOSVersion", "S740B003B-PSPLUS"], ["BIOSReleaseDate", "01/22/2025"]],
+      "verdict": "사용자 실측: PS플러스 SP10 키오스크",
+      "note": "실측 장비: 본체·보드 정보가 모두 O.E.M.인 일반 보드라 BIOS 버전(S740B003B-PSPLUS)과 날짜(01/22/2025)까지 맞아야 확인. 'PS플러스 키오스크'(BIOS S740B003A-PSPLUS)와 CPU·화면·터치·날짜가 같고 BIOS 버전 끝 글자(A/B)로 구분. Celeron J6412, Windows 10 IoT Enterprise LTSC 2021 64비트, 세로 1080×1920, COM 6개, ILITEK 터치 222A:0001, TSC TDP-247 라벨 프린터(USB). BIOS가 업데이트되면 후보로만 나옴",
+      "source": "사용자 장비 실측 (2026-12-22, 'PC 정보 복사' 결과); 이름은 사용자 말 'PS플러스에 sp10키오스크 모델로 넣어줘'"
     }
   ]
 }
