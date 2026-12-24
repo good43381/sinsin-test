@@ -1,0 +1,220 @@
+"""v11 로고테스트: SPP-300 NV logo bytes (FS q / FS p / GS v 0), image arithmetic, serial (mocked), the Tk tab."""
+import sys, types, unittest, zlib, threading
+from pathlib import Path
+from combine import combined
+ctx={"__name__":"logo_v11"}
+exec(combined(),ctx)
+L=lambda n:ctx["_lg_"+n]
+
+def bits_of(w,h,dots):
+    b=bytearray(w*h)
+    for x,y in dots:b[y*w+x]=1
+    return b
+
+class Bytes(unittest.TestCase):
+    def test_fsq_header_and_column_order(self):
+        b=bits_of(16,16,[(0,0),(1,7),(0,8),(15,15)])
+        out=L("fsq")(b,16,16,1)
+        self.assertEqual(out[:7],bytes((0x1C,0x71,1,2,0,2,0)))     # x=16/8, y=16/8
+        data=out[7:]
+        self.assertEqual(len(data),2*2*8)                          # k = x*y*8
+        self.assertEqual(data[0],0x80)       # column 0, top band: dot at y=0 is the MSB
+        self.assertEqual(data[1],0x80)       # column 0, second band: y=8
+        self.assertEqual(data[2],0x01)       # column 1, top band: y=7 is the LSB
+        self.assertEqual(data[-1],0x01)      # last column, last band: y=15
+    def test_fsq_limits(self):
+        with self.assertRaises(ValueError):L("fsq")(bytearray(12*8),12,8)
+        with self.assertRaises(ValueError):L("fsq")(bytearray(8*8*289),8,8*289)
+    def test_raster(self):
+        b=bits_of(16,2,[(0,0),(9,1)])
+        out=L("raster")(b,16,2)
+        self.assertTrue(out.startswith(b"\x1b\x40\x1d\x76\x30\x00\x02\x00\x02\x00\x80\x00\x00\x40\n"))
+        self.assertTrue(out.endswith(b"\x1b\x64\x05\x1b\x69"))
+    def test_nv_print(self):
+        out=L("nv_print")()
+        self.assertTrue(out.startswith(b"\x1b\x40\x1c\x70\x01\x00"))
+        self.assertTrue(out.endswith(b"\x1b\x69"))
+    def test_clear_bytes(self):
+        self.assertEqual(ctx["_LG_DEL_GRAPHICS"],bytes((0x1D,0x28,0x4C,5,0,48,65,67,76,82)))   # GS ( L pL=5 m=48 fn=65 C L R
+        self.assertEqual(L("blank")(),bytes((0x1C,0x71,1,1,0,1,0))+bytes(8))
+    def test_status(self):
+        ok=L("status_ok")
+        self.assertTrue(ok(b"\x12"));self.assertTrue(ok(b"\x16"))
+        self.assertFalse(ok(b"\x13"));self.assertFalse(ok(b""));self.assertFalse(ok(b"\x92"))
+
+class Picture(unittest.TestCase):
+    def test_place_center_and_round(self):
+        out,W,H=L("place")(bytearray([1]*10*5),10,5,32,"가운데")
+        self.assertEqual((W,H),(32,8))
+        self.assertEqual(out[0:11],bytearray(11));self.assertEqual(out[11:21],bytearray([1]*10))
+        out,W,H=L("place")(bytearray([1]*10),10,1,32,"오른쪽")
+        self.assertEqual(out[22:32],bytearray([1]*10))
+        with self.assertRaises(ValueError):L("place")(bytearray(40),40,1,32)
+    def test_limit(self):
+        self.assertEqual(L("limit_size")(576,1000,576),328)
+        self.assertLessEqual(576*328//8,ctx["_LG_LIMIT"])
+        self.assertEqual(L("limit_size")(384,100,384),100)
+    def test_fit(self):
+        self.assertEqual(L("fit")(4000,2000,1152,2304),(1152,576))
+        self.assertEqual(L("fit")(300,100,1152,2304),(300,100))
+    def test_resize_average(self):
+        g=bytearray([0,255,0,255, 0,255,0,255])
+        self.assertEqual(L("resize")(g,4,2,2,1),bytearray([127,127]))
+        self.assertEqual(len(L("resize")(bytearray(9),3,3,7,5)),35)
+    def test_mono(self):
+        g=bytearray([10,200,127,128])
+        self.assertEqual(L("mono")(g,4,1,128),bytearray([1,0,1,0]))
+        d=L("mono")(bytearray([128]*400),20,20,128,True)
+        self.assertTrue(150<sum(d)<250)
+    def test_gray_bgra(self):
+        raw=bytes([0,0,0,255, 255,255,255,255, 0,0,255,255, 0,0,0,0])   # black, white, red, padding
+        self.assertEqual(L("gray_bgra")(raw,3,1,16),bytearray([0,255,76]))
+    def test_png(self):
+        b=bits_of(16,3,[(0,0),(15,2)])
+        png=L("png")(b,16,3)
+        self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+        idat=png[png.index(b"IDAT")+4:png.index(b"IEND")-8]
+        raw=zlib.decompress(idat)
+        self.assertEqual(raw,bytes([0,0x7F,0xFF, 0,0xFF,0xFF, 0,0xFF,0xFE]))
+        small=L("png")(bytearray(64*64),64,64,0.5)
+        self.assertEqual(small[16:24],(32).to_bytes(4,"big")*2)
+
+class FakeSerial:
+    log=[];speed=115200;answer=b"\x12"
+    def __init__(self,port,baudrate,**kw):
+        self.baud=baudrate;self.kw=kw;self.inbox=b""
+        FakeSerial.log.append(("open",port,baudrate))
+    def __enter__(self):return self
+    def __exit__(self,*a):FakeSerial.log.append(("close",));return False
+    def reset_input_buffer(self):self.inbox=b""
+    def reset_output_buffer(self):pass
+    def write(self,data):
+        FakeSerial.log.append(("write",bytes(data)))
+        if data==b"\x10\x04\x01" and self.baud==FakeSerial.speed:self.inbox=FakeSerial.answer
+        return len(data)
+    def flush(self):pass
+    def read(self,n):
+        out,self.inbox=self.inbox[:n],self.inbox[n:]
+        return out
+
+class Serial(unittest.TestCase):
+    def setUp(self):
+        mod=types.ModuleType("serial")
+        mod.Serial=FakeSerial;mod.EIGHTBITS=8;mod.PARITY_NONE="N";mod.STOPBITS_ONE=1
+        self.old=sys.modules.get("serial");sys.modules["serial"]=mod
+        FakeSerial.log=[];FakeSerial.speed=115200;FakeSerial.answer=b"\x12"
+        ctx["_lg_time"]=types.SimpleNamespace(sleep=lambda s:None,monotonic=__import__("time").monotonic,strftime=__import__("time").strftime)
+    def tearDown(self):
+        ctx["_lg_time"]=__import__("time")
+        if self.old is None:sys.modules.pop("serial",None)
+        else:sys.modules["serial"]=self.old
+    def test_find(self):
+        FakeSerial.speed=9600
+        self.assertEqual(L("find_baud")("COM6"),9600)
+        self.assertEqual([e[2] for e in FakeSerial.log if e[0]=="open"],[115200,9600])
+        FakeSerial.speed=1
+        self.assertIsNone(L("find_baud")("COM6"))
+        with self.assertRaises(ValueError):L("find_baud")("COM11")
+    def test_send_store_waits_for_answer(self):
+        payload=b"\x1c\x71"+b"x"*100
+        self.assertEqual(L("send")("COM6","115200",payload,True),"answered")
+        writes=[e[1] for e in FakeSerial.log if e[0]=="write"]
+        self.assertEqual(writes[0],payload);self.assertEqual(writes[1],b"\x10\x04\x01")
+    def test_clear(self):
+        self.assertEqual(L("clear")("COM6","115200"),"answered")
+        writes=[e[1] for e in FakeSerial.log if e[0]=="write"]
+        self.assertEqual(writes[0],ctx["_LG_DEL_GRAPHICS"]);self.assertEqual(writes[1],L("blank")())
+    def test_send_silent(self):
+        FakeSerial.answer=b""
+        t=__import__("time")
+        clock=[0.0]
+        def mono():
+            clock[0]+=5;return clock[0]
+        ctx["_lg_time"]=types.SimpleNamespace(sleep=lambda s:None,monotonic=mono,strftime=t.strftime)
+        self.assertEqual(L("send")("COM6","115200",b"abc",True),"silent")
+        self.assertEqual(L("send")("COM6","115200",b"abc"),"sent")
+
+class Settings(unittest.TestCase):
+    """Bytes read from the vendor tools the user sent."""
+    D=ctx["_PS_DEVICES"]
+    def ch(self,dev,key,label):
+        it=[i for i in self.D[dev]["items"] if i["key"]==key][0]
+        return dict(it["choices"])[label]
+    def test_scp(self):
+        self.assertEqual(self.ch("SCP","baud","115200"),bytes.fromhex("020081000000000000000000010082000404"))
+        self.assertEqual(self.ch("SCP","baud","9600"),bytes.fromhex("020081000000000000000000010082000000"))
+        self.assertEqual(self.ch("SCP","cols","42자"),bytes.fromhex("0200920000000000000000000300930" "00d01f8f4"))
+        self.assertEqual(self.ch("SCP","buzzer","사용 안 함"),bytes.fromhex("02008200000000000000000002008200e100e1"))
+        self.assertEqual(self.ch("SCP","cut","부분 절단"),bytes.fromhex("020092000000000000000000020092000c010d"))
+        self.assertEqual(self.ch("SCP","feed","7mm"),b"\x1f\x43\x07")
+    def test_bixolon(self):
+        IN,OUT=bytes.fromhex("1d284503000149 4e"),bytes.fromhex("1d28450400024f5554")
+        b=self.ch("SPP-300","baud","9600")
+        self.assertEqual(b,[IN,b"\x1d\x28\x45\x0a\x00\x03\x08"+b"2100 2222".replace(b" ",b""),OUT])   # MSW 8: bit7 on, bits 6 5 off
+        self.assertEqual(self.ch("SPP-300","baud","19200")[1][7:],b"20112222")
+        self.assertEqual(self.ch("SPP-300","speed","200mm/s")[1][6:],b"\x0122222001")                   # MSW 1 bit 1 on
+        self.assertEqual(self.ch("SPP-300","density","110%")[1][6:],b"\x01" b"101" b"22222")          # bits 8 and 6 on
+        self.assertEqual(self.ch("SPP-300","cut","전체 절단")[1][6:],b"\x05222222" b"01")
+        self.assertEqual(self.ch("SPP-300","font2","한글 (KS5601)")[1][6:],b"\x0c222" b"00001")
+        self.assertNotIn("GIANT",ctx["_PS_ORDER"])
+    def test_ts(self):
+        self.assertEqual(self.ch("TS","baud","9600"),bytes.fromhex("1f1b1f000001ff04"))
+        self.assertEqual(self.ch("TS","cut","사용 안 함"),bytes.fromhex("1f1b1f000001ff0000"))
+        self.assertEqual(self.ch("TS","density","3단계"),bytes.fromhex("1b4202031f1b1f13140003"))
+        self.assertEqual(self.ch("TS","codepage","한국어 (949)"),[bytes.fromhex("1f1b1fff0000"),bytes.fromhex("1f1b1f000001fe02")])
+        self.assertEqual(self.ch("TS","usbmode","가상 COM"),bytes.fromhex("1f1b1fb813140100"))
+    def test_cpp_dip(self):
+        keys={"dip1":0,"dip2":0,"dip3":0,"dip4":0,"dip5":0,"dip6":0,"dipbaud":1}      # every DIP box unchecked (all on), 19200
+        self.assertEqual(ctx["_ps_dip_byte"](keys),0xFF)
+        keys.update(dip1=1,dipbaud=0)                                                # cutter off (DIP1 checked), 9600 (DIP7 checked)
+        self.assertEqual(ctx["_ps_dip_byte"](keys),0xBE)
+        p=ctx["_ps_dip_payload"](keys)
+        self.assertEqual(p[0],bytes.fromhex("1f1b1fc0151413121110aa"))
+        self.assertEqual(p[2],bytes.fromhex("1f1b1f0909060666"))
+        self.assertEqual(self.ch("CPP3000","density","1"),bytes.fromhex("1f1b1fa906050403020116"))
+    def test_usb_list_elsewhere(self):
+        self.assertEqual(ctx["_pi_usb_list"](),[]) if __import__("os").name!="nt" else None
+        with self.assertRaises(ValueError):ctx["_pi_open"]("USB: 없음",9600,0,{})
+
+class PCName(unittest.TestCase):
+    def test_name(self):
+        self.assertEqual(ctx["_ni_name_text"]("POS-01"),"POS-01")
+        self.assertEqual(ctx["_ni_name_text"](""),"확인 불가")
+        self.assertEqual(ctx["_ni_ip_only"]([]),"연결 없음")
+        self.assertEqual(ctx["_ni_ip_only"]([("Wi-Fi","10.0.0.5",""),("이더넷","192.168.0.25","192.168.0.1")]),"192.168.0.25 외 1")
+        self.assertEqual(ctx["_ni_name_text"]("A"*20),"A"*15+"…")
+        self.assertTrue(ctx["_ni_pc_name"]())                     # hostname here, GetComputerNameW on Windows
+        self.assertTrue(ctx["_ni_detail"]([],{"profiles":[],"service":None},name="POS-01").startswith("PC 이름\n•  POS-01\n"))
+
+class Tab(unittest.TestCase):
+    def test_tab_flow(self):
+        tk=ctx["_ds_tk"]
+        try:root=tk.Tk()
+        except Exception as exc:self.skipTest("no display: %s"%exc)
+        try:
+            root.selected_port=tk.StringVar(root,"COM6");root.is_testing=False
+            host=tk.Frame(root);host.pack(fill="both",expand=True)
+            host.columnconfigure(0,weight=1);host.rowconfigure(0,weight=1)
+            ui=ctx["_UILogo"](root,host)
+            ui.page.grid(row=0,column=0,sticky="nsew")
+            root.geometry("800x560");root.update()
+            self.assertEqual(ui.port.get(),"COM6")
+            self.assertEqual(str(ui.store.cget("state")),"disabled")
+            img=tk.PhotoImage(master=root,width=300,height=100)
+            img.put("#000000",to=(20,20,280,80))
+            path=Path(__file__).with_name("_logo_test.png")
+            img.write(str(path),format="png")
+            try:ui.load(str(path))
+            finally:path.unlink()
+            root.update()
+            bits,W,H,w,h,cut=ui.made
+            self.assertEqual((W,w,h),(576,296,99))
+            self.assertEqual(H,104)
+            self.assertEqual(str(ui.store.cget("state")),"normal")
+            ui.paper.set(ctx["_LG_PAPERS"][1][0]);ui.paper_changed();ui.make()
+            self.assertEqual(ui.made[1],384)
+            root.is_testing=True
+            ui.print_nv();self.assertIsNone(ui.job)              # waits for a running printer test
+        finally:root.destroy()
+
+if __name__=="__main__":unittest.main()

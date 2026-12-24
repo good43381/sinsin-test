@@ -41,6 +41,11 @@ class _UIShell:
         host.columnconfigure(0,weight=1)
         host.rowconfigure(0,weight=1)
         self.printer=_UIPrinter(root,host)
+        self.logo=_UILogo(root,host)          # v11: 로고테스트 next to 프린터 테스트 inside the printer tab
+        self.pset=_UIPrinterSet(root,host,self.logo)   # v11: 프린터 세팅 next to 로고테스트
+        self.sub=0
+        self.subpages=(self.printer,self.logo,self.pset)
+        _lg_subnav(tuple((v.title,k) for k,v in enumerate(self.subpages)),0,self.printer_sub)
         self.touch=_UIDevice(root,host)  # v4: 장비확인 (touch IC list and full-screen test inside)
         self.disk=_UIDisk(root,host)
         self.cleanup=_UIClean(root,host,self.disk)
@@ -50,6 +55,8 @@ class _UIShell:
         self.touch.attach_updater(self.updater)
         self.views=(self.printer,self.touch,self.disk,self.cleanup)
         for v in self.views:v.page.grid(row=0,column=0,sticky="nsew")
+        self.logo.page.grid(row=0,column=0,sticky="nsew")
+        self.pset.page.grid(row=0,column=0,sticky="nsew")
         self.select(0)
         root.title("신신엠엔씨-테스트")
         root.resizable(True,True)
@@ -75,19 +82,26 @@ class _UIShell:
         for i,view in enumerate(self.views):
             if i==index:view.page.grid()
             else:view.page.grid_remove()
+        # v11: the printer tab shows 프린터 테스트 or 로고테스트
+        for k,v in enumerate(self.subpages):
+            if index==0 and k==self.sub:v.page.grid()
+            else:v.page.grid_remove()
         self.root.focus_set()
         if index==2:self.disk.on_show()
         if index==0 and self.active_once:self.printer.net_refresh()   # v9: PC IP may have changed
         self.active_once=True
+    def printer_sub(self,k):
+        self.sub=k
+        self.select(0)
     def reload(self,ev=None):
-        if self.active==0 and not self.root.is_testing:
+        if self.active==0 and self.sub==0 and not self.root.is_testing:
             self.root.refresh_ports()
             self.printer.net_refresh()
         elif self.active==1:self.touch.scan()
         elif self.active==2 and self.disk.scanjob is None:self.disk.begin()
         elif self.active==3 and not self.cleanup.work:self.cleanup.scan()
     def close(self):
-        if self.cleanup.busy or self.updater.busy:return
+        if self.cleanup.busy or self.updater.busy or self.logo.job or self.pset.job:return
         if self.cleanup.work:self.cleanup.work.cancel.set()
         self.disk.cancel()
         if self.touch.full and not self.touch.full.closed:self.touch.full.close()

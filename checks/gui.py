@@ -1,6 +1,17 @@
 from pathlib import Path
 import sys, time, tkinter as tk, traceback, os, threading
-from PIL import ImageGrab
+try:
+    from PIL import ImageGrab
+except ImportError:
+    # v11: without Pillow, take the screenshot with ImageMagick's import from the X display.
+    import subprocess
+    class _Shot:
+        def __init__(self,box):self.box=box
+        def save(self,path):
+            x0,y0,x1,y1=self.box
+            subprocess.run(["import","-window","root","-crop","%dx%d+%d+%d"%(x1-x0,y1-y0,x0,y0),"+repage",str(path)],check=True)
+    class ImageGrab:
+        grab=staticmethod(lambda bbox:_Shot(bbox))
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/'src'))
 from combine import combined
@@ -20,6 +31,7 @@ NET=[("이더넷","192.168.0.25","192.168.0.1"),("Wi-Fi","192.168.10.7","")]
 FW={"profiles":[("도메인",True,False),("개인",True,False),("공용",False,True)],"service":True}
 d['_ni_ip_list']=lambda:list(NET)
 d['_ni_firewall']=lambda:dict(FW)
+d['_ni_pc_name']=lambda:"DESKTOP-ABCD123"   # v11: a typical 15-character Windows name
 errors=[]
 def fail(*args,**kwargs):
     errors.append("alert "+str(args))
@@ -40,6 +52,37 @@ DEV_INFO=dict(smbios={"SystemManufacturer":"To be filled by O.E.M.","SystemProdu
               devices=[(r'USB\VID_32D7&PID_0001\TEST','ACDC Touch Controller','','',''),
                        (r'HID\VID_32D7&PID_0001&MI_00\TEST','HID 규격 터치 스크린','','','HID_DEVICE_UP:000D_U:0004'),
                        (r'USB\VID_1504&PID_0123\TEST','USB 인쇄 지원','',r'USB\VID_1504&PID_0123','')],errors=[])
+# v10: USB 체크 sample built from device nodes the way Windows reports them.
+def _usb_node(dn,parent,inst,**kw):
+    base=dict(dn=dn,parent=parent,inst=inst,name="",desc="",hw="",compat="",service="",cls="",drv="",mfg="",loc="",bus="",status=0xA,problem=0)
+    base.update(kw);return base
+USB_NODES=[_usb_node(2,None,r"USB\ROOT_HUB30\4&1",desc="USB 루트 허브(USB 3.0)",cls="USB",service="USBHUB3",drv="u\\0001"),
+    _usb_node(3,2,r"USB\VID_32D7&PID_0001\5&1",desc="USB 입력 장치",cls="HIDClass",drv="h\\0003",loc="Port_#0002.Hub_#0001",bus="ACDC Touch Controller"),
+    _usb_node(4,3,r"HID\VID_32D7&PID_0001&MI_00\6&1",desc="HID 규격 터치 스크린",cls="HIDClass",compat="HID_DEVICE_UP:000D_U:0004",drv="h\\0004"),
+    _usb_node(5,2,r"USB\VID_1504&PID_0123\5&2",desc="USB 인쇄 지원",cls="USB",service="usbprint",drv="u\\0003",loc="Port_#0003.Hub_#0001"),
+    _usb_node(6,5,r"USBPRINT\BIXOLONSRP-350III\7&1",desc="BIXOLON SRP-350III",cls="Printer",drv="p\\0001"),
+    _usb_node(7,2,r"USB\VID_067B&PID_2303\5&3",name="Prolific USB-to-Serial Comm Port (COM7)",cls="Ports",service="Serial2pl",drv="c\\0002",loc="Port_#0004.Hub_#0001",bus="USB-Serial Controller"),
+    _usb_node(8,2,r"USB\VID_1A86&PID_7523\5&4",desc="USB2.0-Serial",status=0x01806400,problem=28,loc="Port_#0005.Hub_#0001"),
+    _usb_node(9,2,r"USB\VID_05E3&PID_0608\5&5",desc="일반 USB 허브",cls="USB",service="USBHUB",drv="u\\0002",loc="Port_#0001.Hub_#0001")]
+# v10: COM ports on the board show in the same list (user's request 07:38).
+USB_NODES+=[_usb_node(40+n,None,"ACPI\\PNP0501\\%d"%n,name="통신 포트(COM%d)"%n,cls="Ports",service="Serial",drv="s\\%04d"%n,port="COM%d"%n) for n in range(1,7)]
+USB_DRV={"c\\0002":dict(ProviderName="Prolific",DriverVersion="3.8.39.0",DriverDate="7-1-2020",InfPath="oem12.inf",DriverDesc="Prolific USB-to-Serial Comm Port"),
+         "p\\0001":dict(ProviderName="BIXOLON",DriverVersion="3.2.0.0",DriverDate="11-3-2021",InfPath="oem7.inf",DriverDesc="BIXOLON SRP-350III")}
+DEV_INFO["usbcheck"]=d['_ub_build'](USB_NODES,lambda k:USB_DRV.get(k) or dict(ProviderName="Microsoft",DriverVersion="10.0.19041.1",DriverDate="6-21-2006",InfPath="input.inf"))
+# v10: 디스크 sample: a SATA SSD (Windows), an older HDD with a few bad sectors, a USB stick without health values.
+_A=d['_HD_ATTR']
+def _attrs(rows):return [(i,_A.get(i,"속성 %d"%i),c,w,t,r) for i,c,w,t,r in rows]
+DEV_INFO["disks"]=[d['_hd_finish'](x) for x in (
+    dict(index=0,model="Samsung SSD 860 EVO 250GB",vendor="",firmware="RVT04B6Q",serial="S3YJNB0K123456A",bus="SATA",busno=11,ssd=True,
+         size=250059350016,letters=["C:"],system=True,why="",
+         smart=d['_hd_smart_from_ata'](_attrs([(5,100,100,10,0),(9,99,99,0,15234),(12,99,99,0,1203),(177,95,95,0,40),(194,67,52,0,33),
+                                              (199,100,100,0,0),(231,95,95,10,95)]))),
+    dict(index=1,model="ST1000DM010-2EP102",vendor="",firmware="CC46",serial="Z9A1B2C3",bus="SATA",busno=11,ssd=False,
+         size=1000204886016,letters=["D:"],system=False,why="",
+         smart=d['_hd_smart_from_ata'](_attrs([(5,100,100,10,8),(9,51,51,0,43800),(12,98,98,20,2400),(194,42,40,0,42),
+                                              (197,100,100,0,2),(198,100,100,0,0),(199,200,200,0,0)]))),
+    dict(index=2,model="SanDisk Ultra",vendor="SanDisk",firmware="1.00",serial="4C53",bus="USB",busno=7,ssd=None,
+         size=32017047552,letters=["E:"],system=False,why="USB로 연결된 디스크는 상태 값을 대부분 알려 주지 않습니다.",smart=None))]
 d['_di_collect']=lambda:DEV_INFO
 # v5: values from the user's 'PC 정보 복사' on their unit; v6: the user confirmed it is a J100 (2026-12-18).
 J1900_INFO=dict(smbios={"SystemManufacturer":"O.E.M","SystemProductName":"EIBD-SGA","SystemFamily":"None","SystemSKU":"None",
@@ -139,6 +182,16 @@ def verify(r):
         if port=='COM6':raise OSError('fake failure')
         return port
     d['_ui_send_9600']=send
+    # v10: the cash drawer check sits in the COM 프린터 heading row, right after the heading.
+    # v11: PC name left of the PC IP in the result bar
+    pump(r,secs=.4)
+    P=app.printer
+    assert P.nametitle.cget("text")=="PC 이름/IP" and P.namelabel.cget("text")=="DESKTOP-ABCD123"
+    assert P.nametitle.winfo_rootx()<P.namelabel.winfo_rootx()<P.iplabel.winfo_rootx()<P.fwlabel.winfo_rootx(),"order: PC 이름/IP, name, IP, firewall"
+    assert P.nametitle.winfo_rootx()>P.devices.winfo_rootx()+P.devices.winfo_width(),"PC 이름/IP overlaps 장치 관리자"
+    hdr=app.printer.drawer.master.winfo_children()
+    assert hdr[0].cget("text")=="COM 프린터" and hdr[1] is app.printer.drawer and r.cash_drawer_check is app.printer.drawer, hdr
+    app.printer.drawer.invoke();assert r.open_cash_drawer.get();app.printer.drawer.invoke();assert not r.open_cash_drawer.get()
     assert len(app.printer.speed_buttons)==10
     for i in range(1,11):
         port='COM'+str(i)
@@ -160,8 +213,8 @@ def verify(r):
     assert dev is not None and dev.winfo_ismapped()
     # v9: 장치 관리자 sits in the middle of the result bar, PC IP and firewall to its right.
     pg=app.printer
-    assert pump(r,lambda:pg.iplabel.cget("text")!="PC IP 확인 중",1.0)
-    assert pg.iplabel.cget("text")=="PC IP 192.168.0.25 외 1",pg.iplabel.cget("text")
+    assert pump(r,lambda:pg.iplabel.cget("text")!="확인 중",1.0)
+    assert pg.iplabel.cget("text")=="192.168.0.25 외 1",pg.iplabel.cget("text")
     assert pg.fwlabel.cget("text")=="방화벽 꺼짐: 공용",pg.fwlabel.cget("text")
     bar=dev.master
     mid=dev.winfo_rootx()+dev.winfo_width()/2-bar.winfo_rootx()
@@ -210,6 +263,83 @@ def verify(r):
     assert opened==["devmgmt.msc"]*3 and len(shown)==1 and "Win+X" in shown[0][1]
     assert "devices" not in r.calls
     print("PASS device manager button: ShellExecute path, UAC cancel quiet, failure message")
+    # v11: 로고테스트 next to 프린터 테스트 inside the printer tab (four top tabs as before).
+    assert [b.cget("text") for b,_ in app.buttons]==["프린터","장비확인","디스크","임시파일 정리"]
+    lg=app.logo
+    def heads(title):return [w.cget("text") for box in title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    assert heads(app.printer.title)==["프린터 테스트","로고테스트","프린터 세팅"]==heads(lg.title)==heads(app.pset.title)
+    assert app.printer.page.winfo_ismapped() and not lg.page.winfo_ismapped()
+    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav[1].event_generate("<Button-1>");pump(r)
+    assert app.sub==1 and app.active==0 and lg.page.winfo_ismapped() and not app.printer.page.winfo_ismapped()
+    assert str(lg.store.cget("state"))=="disabled" and str(lg.clearbtn.cget("state"))=="normal"
+    pic=d['_ds_tk'].PhotoImage(master=r,width=420,height=140)
+    pic.put("#FFFFFF",to=(0,0,420,140));pic.put("#000000",to=(30,30,390,110));pic.put("#FFFFFF",to=(60,50,360,90))
+    pic.put("#000000",to=(80,60,340,80))
+    lp=HERE/"_logo_sample.png";pic.write(str(lp),format="png")
+    lg.load(str(lp));lp.unlink();pump(r)
+    assert lg.made and lg.made[1]==576 and str(lg.store.cget("state"))=="normal",lg.made and lg.made[1:]
+    grab(r,"logo")
+    sentlg=[];asked=[]
+    real=d['_lg_send'],d['_lg_clear'],d['_ds_mb'].askyesno
+    d['_lg_send']=lambda port,baud,payload,stored=False,stop=None,usb=None:(sentlg.append((port,baud,payload[:3],stored)),"answered")[1]
+    d['_lg_clear']=lambda port,baud,stop=None,usb=None,style=None:(sentlg.append((port,baud,"clear",style=="bixolon")),"answered")[1]
+    d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),False)[1]
+    lg.save();pump(r);lg.clear();pump(r)
+    assert len(asked)==2 and "기존 로고는 모두 지워" in asked[0][1] and "되돌릴 수 없습니다" in asked[1][1] and not sentlg
+    d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),True)[1]
+    lg.save()
+    assert pump(r,lambda:lg.job is None and bool(sentlg),1.5)
+    assert sentlg[-1][2]==b"\x1c\x71\x01" and sentlg[-1][3] and "다시 응답" in lg.status.cget("text"),sentlg
+    lg.print_nv()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==2,1.5) and sentlg[-1][2]==b"\x1b\x40\x1c"
+    lg.print_once()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==3,1.5) and sentlg[-1][2]==b"\x1b\x40\x1d"
+    lg.clear()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==4,1.5) and sentlg[-1][2]=="clear" and "지우고" in lg.status.cget("text")
+    d['_lg_send'],d['_lg_clear'],d['_ds_mb'].askyesno=real
+    assert not r.is_testing
+    app.select(1);app.select(0);pump(r)
+    assert lg.page.winfo_ismapped()                 # the printer tab remembers 로고테스트
+    nav=[w for box in lg.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav[0].event_generate("<Button-1>");pump(r)
+    assert app.sub==0 and app.printer.page.winfo_ismapped() and not lg.page.winfo_ismapped()
+    # v11: 프린터 세팅 — choose a model, every apply asks first and shows the bytes; the CPP3000 DIP rows go out together.
+    ps=app.pset
+    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav[2].event_generate("<Button-1>");pump(r)
+    assert app.sub==2 and ps.page.winfo_ismapped() and not app.printer.page.winfo_ismapped()
+    assert ps.key()=="TS" and ps.conn.baud.get()=="19200" and len(ps.buttons)==8
+    grab(r,"pset_ts")
+    sentps=[];asked=[]
+    realps=d['_pi_send'],d['_ds_mb'].askyesno
+    d['_pi_send']=lambda port,baud,payload,usb=None,pause=0.0:(sentps.append((port,baud,payload)),"sent")[1]
+    d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),False)[1]
+    ps.vars["baud"].set("115200");ps.buttons[0].invoke();pump(r)
+    assert len(asked)==1 and "연결이 끊깁니다" in asked[0][1] and "1F 1B 1F 00 00 01 FF 07" in asked[0][1] and not sentps,asked
+    d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),True)[1]
+    ps.buttons[0].invoke()
+    assert pump(r,lambda:ps.job is None and bool(sentps),1.5)
+    assert sentps[-1][2]==bytes.fromhex("1f1b1f000001ff07") and ps.conn.baud.get()=="115200",sentps
+    ps.device.set(d['_PS_DEVICES']["CPP3000"]["name"]);ps.device_changed();pump(r)
+    assert ps.conn.baud.get()=="19200"
+    grab(r,"pset_cpp")
+    ps.vars["dipbaud"].set("115200");ps.vars["dip2"].set("사용 안 함")
+    dipbtn=[b for b in ps.buttons if b.cget("text").startswith("딥스위치")][0];dipbtn.invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==2,1.5)
+    dip=sentps[-1][2]
+    assert dip[1]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
+    ps.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);ps.device_changed();pump(r)
+    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==4
+    grab(r,"pset_spp")
+    ps.vars["baud"].set("9600");ps.buttons[0].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==3,1.5)
+    assert sentps[-1][2][1]==b"\x1d\x28\x45\x0a\x00\x03\x0821002222" and ps.conn.baud.get()=="9600",sentps[-1]
+    d['_pi_send'],d['_ds_mb'].askyesno=realps
+    assert not r.is_testing
+    nav=[w for box in ps.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav[0].event_generate("<Button-1>");pump(r)
+    print("PASS logo: inside the printer tab next to 프린터 테스트, preview, save/clear ask first, FS q, NV print, print once, clear")
     app.select(1)
     dv=app.touch
     assert app.buttons[1][0].cget("text")=="장비확인"
@@ -230,8 +360,53 @@ def verify(r):
     dv.setmode(3);pump(r)
     assert len(dv.tables[3][1].get_children())==len(d['_DI_MODELS'])
     grab(r,'devicelist')
+    # v10: USB 체크 sub-tab
+    dv.setmode(4);pump(r)
+    ut=dv.usbtree
+    assert len(ut.get_children())==11, ut.get_children()
+    top=ut.get_children()[0]
+    assert ut.item(top,"values")[0]=="드라이버 없음" and "bad" in ut.item(top,"tags"), ut.item(top)
+    assert dv.count.cget("text")=="USB 4개 · COM 7개 · 문제 1", dv.count.cget("text")
+    pr=next(i for i in ut.get_children() if ut.item(i,"values")[3]=="1504:0123")
+    assert ut.item(pr,"values")[1]=="프린터" and ut.item(pr,"values")[4].startswith("BIXOLON 3.2.0.0"), ut.item(pr)
+    assert [ut.item(i,"values")[2] for i in ut.get_children() if ut.item(i,"values")[3]=="본체"]==["COM%d"%n for n in range(1,7)]
+    ser=next(i for i in ut.get_children() if ut.item(i,"values")[3]=="067B:2303")
+    assert ut.item(ser,"values")[2]=="COM7", ut.item(ser)
+    ut.selection_set(ser);pump(r)
+    assert "oem12.inf" in dv.note._whole and "허브 1 · 포트 4" in dv.note._whole, dv.note._whole
+    grab(r,'deviceusb')
+    ut.yview_moveto(1);pump(r);grab(r,'deviceusb_com');ut.yview_moveto(0)
+    ut.item(pr,open=True);ut.selection_set(pr);pump(r)
+    grab(r,'deviceusb_open')
+    win=dv.usb_detail();pump(r,secs=.3)
+    x,y=win.winfo_rootx(),win.winfo_rooty()
+    ImageGrab.grab(bbox=(x,y,x+win.winfo_width(),y+win.winfo_height())).save(HERE/(("small" if r.small else "big")+"deviceusb_detail.png"))
+    win.destroy()
+    dv.setmode(1);pump(r)
+    vals=[tuple(dv.tables[1][1].item(i,"values")) for i in dv.tables[1][1].get_children()]
+    assert ("USB 체크","USB 장치 4개 · COM COM1, COM2, COM3, COM4, COM5, COM6, COM7 · 문제 1개 · 확인 필요 0개 (USB 체크 탭에서 자세히)") in vals, vals
+    print("PASS USB 체크 tab: states, kinds, drivers, parts, detail window")
+    # v10: 디스크 view
+    dv.setmode(5);pump(r)
+    dt=dv.disktree
+    assert len(dt.get_children())==3 and dv.count.cget("text")=="하드디스크 3개 · 주의 1", dv.count.cget("text")
+    assert dv.tabs[5][0].cget("text")=="하드디스크"
+    assert dt.item("d0","values")[0]=="정상 · SSD (SATA) · 250 GB · C: · Windows", dt.item("d0")
+    assert dt.item("d1","values")[0].startswith("주의 · HDD (SATA) · 1 TB"), dt.item("d1")
+    assert dt.item("d2","values")[0].startswith("확인 불가 · 종류 미상 (USB)"), dt.item("d2")
+    grab(r,'devicedisk')
+    dt.selection_set("d1");dt.see("d1");pump(r)
+    assert "재할당된 섹터 8개" in dv.note._whole, dv.note._whole
+    grab(r,'devicedisk_hdd')
+    win=dv.disk_detail();pump(r,secs=.3)
+    x,y=win.winfo_rootx(),win.winfo_rooty()
+    ImageGrab.grab(bbox=(x,y,x+win.winfo_width(),y+win.winfo_height())).save(HERE/(("small" if r.small else "big")+"devicedisk_detail.png"))
+    win.destroy()
+    print("PASS 하드디스크 view: model, size, hours, health, detail")
     dv.copy()
     clip=r.clipboard_get()
+    assert "하드디스크: 3개" in clip and "Samsung SSD 860 EVO 250GB" in clip, clip
+    assert "USB 체크: USB 장치 4개" in clip and "067B:2303" in clip and "COM 포트 COM1 | 본체(USB 아님)" in clip, clip
     assert "판정: 후보" in clip and "CPU: Intel(R) N95" in clip and "USB/HID: VID 1504 PID 0123" in clip, clip
     assert r.winfo_width()==800
     dv.setmode(0)
@@ -248,14 +423,14 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v9"
+    assert app.version.cget("text")=="v11"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
     app.updater.checked=""
     dv.show_versions()
     right=dv.verinfo.cget("text")
-    assert right=="프로그램 v9 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
+    assert right=="프로그램 v11 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
     assert "켤 때마다 자동으로 확인합니다" in dv.datainfo._whole and "데이터 프로그램 내장" in dv.datainfo._whole, dv.datainfo._whole
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
@@ -282,7 +457,7 @@ def verify(r):
     app.updater.notify()
     assert dv.datainfo._whole.startswith("09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
     # v9: versions and the last update time bottom right, inside the window.
-    assert dv.verinfo.cget("text")=="프로그램 v9 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
+    assert dv.verinfo.cget("text")=="프로그램 v11 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
     pump(r,secs=.05)
     page=dv.verinfo.winfo_toplevel()
     assert dv.verinfo.winfo_rootx()+dv.verinfo.winfo_width()<=page.winfo_rootx()+page.winfo_width()

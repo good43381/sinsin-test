@@ -208,6 +208,12 @@ def _di_report(info,results):
         lines.append("프린터: "+name+" | 드라이버 "+(driver or "-")+" | 포트 "+(port or "-"))
     for (vid,pid),name in sorted(f["usb"].items())[:80]:
         lines.append("USB/HID: VID "+vid+" PID "+(pid or "-")+" "+(name or ""))
+    if info.get("usbcheck"):
+        lines.append("")
+        lines.extend(_ub_report_lines(info["usbcheck"]))
+    if info.get("disks"):
+        lines.append("")
+        lines.extend(_hd_report_lines(info["disks"]))
     for e in info.get("errors") or []:
         lines.append("읽기 오류: "+e)
     return "\n".join(lines)
@@ -287,7 +293,7 @@ def _di_displays():
     return out
 
 def _di_collect():
-    info=dict(smbios={},cpu="",os="",displays=[],com=[],printers=[],devices=[],errors=[])
+    info=dict(smbios={},cpu="",os="",displays=[],com=[],printers=[],devices=[],usbcheck=[],disks=[],errors=[])
     def part(name,fn):
         try:return fn()
         except Exception as exc:
@@ -308,4 +314,8 @@ def _di_collect():
     info["com"]=sorted({v for v in com.values() if v.upper().startswith("COM")},key=lambda c:(len(c),c))
     info["printers"]=part("프린터",_di_printers) or []
     info["devices"]=part("장치 목록",_tp_device_records) or []
+    # v10: USB 체크 (state and driver of each plugged-in USB device)
+    info["usbcheck"]=part("USB 장치",_ub_collect) or []
+    # v10: 디스크 (model, size, health of each physical disk)
+    info["disks"]=part("하드디스크",_hd_collect) or []
     return info

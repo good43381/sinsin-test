@@ -129,6 +129,11 @@ def _ni_ip_text(ips):
     more=len(ips)-1
     return "PC IP "+main[0][1]+(" 외 %d"%more if more else "")
 
+def _ni_ip_only(ips):
+    """v11: the IP alone, shown after "PC 이름/IP" and the computer's name."""
+    t=_ni_ip_text(ips)
+    return t[6:] if t.startswith("PC IP ") else t
+
 def _ni_fw_text(fw):
     """Short label and tone: 'ok', 'warn' or 'note'."""
     if fw.get("service") is False:return "방화벽 서비스 중지",'warn'
@@ -140,8 +145,31 @@ def _ni_fw_text(fw):
     if len(off)==len(rows):return "방화벽 꺼짐",'warn'
     return "방화벽 꺼짐: "+"·".join(off),'warn'
 
-def _ni_detail(ips,fw):
-    lines=["PC IP 주소"]
+def _ni_pc_name():
+    """v11 (user's request): this computer's name (Windows GetComputerNameW, else COMPUTERNAME / hostname)."""
+    try:
+        if _ds_os.name=="nt":
+            buf=_ds_ct.create_unicode_buffer(256);size=_ds_ct.c_uint32(256)
+            if _ds_ct.windll.kernel32.GetComputerNameW(buf,_ds_ct.byref(size)) and buf.value:return buf.value
+    except Exception:
+        pass
+    name=_ds_os.environ.get("COMPUTERNAME","")
+    if not name:
+        try:
+            import socket
+            name=socket.gethostname()
+        except Exception:
+            name=""
+    return name
+
+def _ni_name_text(name):
+    if not name:return "확인 불가"
+    return name if len(name)<=16 else name[:15]+"…"
+
+def _ni_detail(ips,fw,name=None):
+    lines=[]
+    if name is not None:lines+=["PC 이름","•  "+(name or "확인 불가"),""]
+    lines.append("PC IP 주소")
     if ips:
         for name,ip,gate in ips:
             extra="  (게이트웨이 "+gate+")" if gate else ""

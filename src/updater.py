@@ -19,7 +19,7 @@ import urllib.parse as _up_parse
 import urllib.request as _up_url
 from tkinter import messagebox as _up_mb
 
-_UP_VERSION=9                     # this program's version; a release tag v10 (or 10, v9.1) is newer
+_UP_VERSION=11                    # this program's version; a release tag v10 (or 10, v9.1) is newer
 _UP_OWNER="good43381"
 _UP_REPO="sinsin-test"
 _UP_BRANCH="main"

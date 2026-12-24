@@ -11,12 +11,9 @@ class _UIPrinter(_UIQuickPrint):
         self.root=root
         page,title=_ui_page(host,"프린터 테스트")
         self.page=page
+        self.title=title
         page.rowconfigure(1,weight=4)
         page.rowconfigure(2,weight=2)
-        self.drawer=_ds_tk.Checkbutton(title,text="출력 시 금전함 열기",variable=root.open_cash_drawer,
-            bg=_UI_BG,fg=_DS_INK,activebackground=_UI_BG,activeforeground=_DS_ACC,selectcolor="white",
-            font=_ui_font(14,True),bd=0,highlightthickness=0,padx=4,pady=5,cursor="hand2")
-        self.drawer.pack(side="right")
         top=_ui_frame(page)
         top.grid(row=1,column=0,sticky="nsew")
         top.columnconfigure(0,weight=6,uniform="printer")
@@ -30,6 +27,11 @@ class _UIPrinter(_UIQuickPrint):
         row=_ui_frame(serial)
         row.grid(row=0,column=0,sticky="ew")
         _ui_label(row,"COM 프린터",17,True).pack(side="left")
+        # v10 (user's request): the cash drawer check sits next to the COM 프린터 heading, not at the page top.
+        self.drawer=_ds_tk.Checkbutton(row,text="출력 시 금전함 열기",variable=root.open_cash_drawer,
+            bg=row.cget("bg"),fg=_DS_INK,activebackground=row.cget("bg"),activeforeground=_DS_ACC,selectcolor="white",
+            font=_ui_font(13,True),bd=0,highlightthickness=0,padx=4,pady=2,cursor="hand2")
+        self.drawer.pack(side="left",padx=(12,0))
         self.renew=_ui_button(row,"새로고침",root.refresh_ports,"plain",13,padx=4,pady=2)
         self.renew.pack(side="right")
         _ui_label(serial,"포트 아래 9600을 누르면 해당 속도로 1장만 출력합니다.",13,False,_DS_NOTE,
@@ -109,11 +111,17 @@ class _UIPrinter(_UIQuickPrint):
         self.devices.grid(row=0,column=1)
         net=_ui_frame(bar)
         net.grid(row=0,column=2,sticky="e")
-        self.fwlabel=_ui_label(net,"방화벽 확인 중",12,True,_DS_NOTE,cursor="hand2")
+        self.fwlabel=_ui_label(net,"방화벽 확인 중",11,True,_DS_NOTE,cursor="hand2")
         self.fwlabel.pack(side="right")
-        self.iplabel=_ui_label(net,"PC IP 확인 중",12,True,_DS_INK,cursor="hand2")
-        self.iplabel.pack(side="right",padx=(0,10))
-        for w in (self.iplabel,self.fwlabel):w.bind("<Button-1>",lambda e:self.net_detail())
+        self.iplabel=_ui_label(net,"확인 중",11,True,_DS_INK,cursor="hand2")
+        self.iplabel.pack(side="right",padx=(0,8))
+        # v11 (user's request): "PC 이름/IP", then this computer's name, then its IP, in that order
+        self.pcname=""
+        self.namelabel=_ui_label(net,"",11,True,_DS_ACC,cursor="hand2")
+        self.namelabel.pack(side="right",padx=(0,5))
+        self.nametitle=_ui_label(net,"PC 이름/IP",11,True,_DS_NOTE,cursor="hand2")
+        self.nametitle.pack(side="right",padx=(0,5))
+        for w in (self.nametitle,self.namelabel,self.iplabel,self.fwlabel):w.bind("<Button-1>",lambda e:self.net_detail())
         self.net=([],{})
         self.status=_ui_label(result,"",13,False,_DS_NOTE,textvariable=root.status_text,wraplength=665)
         self.status.grid(row=1,column=0,sticky="ew",pady=(3,6))
@@ -151,12 +159,15 @@ class _UIPrinter(_UIQuickPrint):
         try:fw=_ni_firewall()
         except Exception:fw={"profiles":[],"service":None}
         self.net=(ips,fw)
-        self.iplabel.configure(text=_ni_ip_text(ips))
+        self.iplabel.configure(text=_ni_ip_only(ips))
+        try:self.pcname=_ni_pc_name()
+        except Exception:self.pcname=""
+        self.namelabel.configure(text=_ni_name_text(self.pcname))
         text,tone=_ni_fw_text(fw)
         self.fwlabel.configure(text=text,fg={"ok":_DS_ACC,"warn":_UI_WARN}.get(tone,_DS_NOTE))
     def net_detail(self):
         self.net_refresh()
-        _ds_mb.showinfo("PC IP · 방화벽",_ni_detail(*self.net),parent=self.root)
+        _ds_mb.showinfo("PC 이름 · IP · 방화벽",_ni_detail(*self.net,name=self.pcname),parent=self.root)
     def show_result(self,*_):
         self.log.configure(state="normal")
         self.log.delete("1.0","end")

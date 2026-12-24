@@ -1,6 +1,6 @@
 # v4: 장비확인 tab (was 터치패널). Reads this PC, compares it with _DI_MODELS, keeps the touch IC list
 # and the full-screen touch test.
-_DI_MODES=("판정 근거","PC 정보","터치 IC","장비 목록")
+_DI_MODES=("판정 근거","PC 정보","터치 IC","장비 목록","USB 체크","하드디스크")  # v10: USB 체크, 하드디스크 (user named it 08:26)
 _DI_TONE={"확인":("#DBF2EB","#0C6B4F"),"후보":("#FFF1D6","#8A5A00"),"없음":("#E9EFF3","#4B5D6B"),"검색":("#E9EFF3","#4B5D6B")}
 
 class _UIDevice:
@@ -11,6 +11,8 @@ class _UIDevice:
         self.info=None
         self.results=[]
         self.rows=[]
+        self.usb=[]
+        self.disks=[]
         self.mode=0
         self.page,bar=_ui_page(host,"장비확인")
         _ui_button(bar,"전체 화면 터치 테스트",self.start,"primary").pack(side="right")
@@ -43,6 +45,8 @@ class _UIDevice:
             self.tabs.append((b,line))
         self.count=_ui_label(nav,"",13,False,_DS_NOTE)
         self.count.pack(side="right")
+        # v10: some disk values need administrator rights; offered only on the 디스크 view when they are missing.
+        self.adminbtn=_ui_button(nav,"관리자 권한으로 열기",self.elevate,"plain",12,padx=4,pady=1)
         box=_ui_frame(p,"white")
         box.grid(row=3,column=0,sticky="nsew")
         box.columnconfigure(0,weight=1)
@@ -52,12 +56,28 @@ class _UIDevice:
                      [("item","항목",170,False,"w"),("value","값",520,True,"w")],
                      [("kind","터치 IC",150,False,"w"),("vid","VID",80,False,"center"),("pid","PID",80,False,"center"),("device","장치명",300,True,"w")],
                      [("maker","제조사",58,False,"center"),("kind","종류",78,False,"w"),("model","모델",200,True,"w"),
-                      ("spec","CPU · 화면 · 터치",200,True,"w"),("how","식별",124,False,"w")]):
-            frame,tree=_ui_table(box,cols)
+                      ("spec","CPU · 화면 · 터치",200,True,"w"),("how","식별",124,False,"w")],
+                     # v10: USB 체크. A device is a row; its parts (interfaces, HID, COM port, printer) open under it.
+                     [("#0","장치",214,True,"w"),("state","상태",84,False,"w"),("kind","종류",80,False,"w"),
+                      ("com","COM",62,False,"center"),("id","VID:PID",78,False,"center"),("driver","드라이버",190,True,"w")],
+                     # v10: 디스크. A disk is a row; its details (maker, serial, hours, health) open under it.
+                     [("#0","하드디스크 / 항목",280,True,"w"),("value","값",430,True,"w")]):
+            frame,tree=_ui_table(box,cols,tree=cols[0][0]=="#0")
             frame.grid(row=0,column=0,sticky="nsew")
             tree.bind("<<TreeviewSelect>>",lambda e:self.selected())
             self.tables.append((frame,tree))
         self.tree=self.tables[2][1]
+        self.usbtree=self.tables[4][1]
+        self.usbtree.tag_configure("bad",foreground="#B42318")
+        self.usbtree.tag_configure("warn",foreground="#8A5A00")
+        self.usbtree.tag_configure("part",foreground=_DS_NOTE)
+        self.usbtree.bind("<Double-1>",lambda e:self.usb_detail())
+        self.usbtree.bind("<Return>",lambda e:self.usb_detail())
+        self.disktree=self.tables[5][1]
+        for tag,color in (("bad","#B42318"),("warn","#8A5A00"),("unknown",_DS_NOTE)):self.disktree.tag_configure(tag,foreground=color)
+        self.disktree.tag_configure("head",font=_ui_font(13,True))
+        self.disktree.bind("<Double-1>",lambda e:self.disk_detail())
+        self.disktree.bind("<Return>",lambda e:self.disk_detail())
         self.empty=_ui_label(box,"",14,False,_DS_NOTE,justify="center",anchor="center",bg="white")
         self.note=_ui_label(p,"",13,False,_DS_NOTE,width=1)
         self.note.grid(row=4,column=0,sticky="ew",pady=(7,0))
@@ -78,7 +98,7 @@ class _UIDevice:
     def scan(self):
         if self.work:return
         self.refresh.configure(state="disabled")
-        self.set_head("검색","이 PC 정보를 읽는 중…","본체·CPU·화면·USB·프린터 정보를 읽고 있습니다. 설치나 변경은 하지 않습니다.")
+        self.set_head("검색","이 PC 정보를 읽는 중…","본체·CPU·화면·USB·프린터 정보와 USB 장치 상태·드라이버를 읽고 있습니다. 설치나 변경은 하지 않습니다.")
         self.work=_DSWork(lambda cancel:_di_collect())
         self.root.after(65,self.poll)
     def poll(self):
@@ -101,6 +121,8 @@ class _UIDevice:
         self.fill_results()
         self.fill_info()
         self.fill_touch()
+        self.fill_usb()
+        self.fill_disks()
         self.setmode(self.mode)
     def set_head(self,state,title,why):
         bg,fg=_DI_TONE.get(state,_DI_TONE["없음"])
@@ -129,6 +151,12 @@ class _UIDevice:
         try:usb=_di_facts(info)["usb"]
         except Exception:usb={}
         rows.append(("USB/HID 장치","%d종 (복사하면 전체 목록이 들어갑니다)"%len(usb)))
+        if "usbcheck" in info:
+            n,bad,warn=_ub_counts(info.get("usbcheck") or [])
+            coms=_ub_coms(info.get("usbcheck") or [])
+            rows.append(("USB 체크","USB 장치 %d개 · COM %s · 문제 %d개 · 확인 필요 %d개 (USB 체크 탭에서 자세히)"%(n,", ".join(coms) or "없음",bad,warn)))
+        for d in info.get("disks") or []:
+            rows.append(("하드디스크 %d"%d["index"],(d.get("model") or "-")+"   ·   "+_hd_summary(d)))
         for e in info.get("errors") or []:rows.append(("읽기 오류",e))
         for i,(a,b) in enumerate(rows):
             t.insert("","end",iid=str(i),values=(a,b),tags=("zebra",) if i%2 else ())
@@ -138,6 +166,106 @@ class _UIDevice:
         for i,d in enumerate(self.rows):
             t.insert("","end",iid=str(i),values=(d["ic"],d["vid"],d["pid"]," / ".join(d["names"])),tags=("zebra",) if i%2 else ())
         if self.rows:t.selection_set("0")
+    def fill_usb(self):
+        t=self.usbtree
+        t.delete(*t.get_children())
+        self.usb=list((self.info or {}).get("usbcheck") or [])
+        kinds=dict(_UB_KINDS)
+        for i,r in enumerate(self.usb):
+            tags=["bad"] if r["level"]==2 else ["warn"] if r["level"]==1 else []
+            if i%2:tags.append("zebra")
+            iid="u%d"%i
+            t.insert("","end",iid=iid,text=r["name"],open=bool(r["level"]),tags=tuple(tags),
+                     values=(r["state"],r["kind"],r["com"] or "",r.get("where","본체") if r.get("onboard") else (r["vid"] or "-")+":"+(r["pid"] or "-"),
+                             _ub_driver_text(r["driver"])))
+            if len(r["functions"])<2:continue
+            for j,f in enumerate(r["functions"]):
+                ftags=("bad",) if f["level"]==2 else ("warn",) if f["level"]==1 else ("part",)
+                t.insert(iid,"end",iid="%s.%d"%(iid,j),text=f["name"],tags=ftags,
+                         values=(f["state"],kinds.get(f["kindkey"],f["cls"] or "-"),_ub_port(f["node"]) if f["kindkey"]=="PORTS" else "","",
+                                 _ub_driver_text(f["driver"])))
+        kids=t.get_children()
+        if kids:
+            t.selection_set(kids[0])
+            t.focus(kids[0])
+    def fill_disks(self):
+        t=self.disktree
+        t.delete(*t.get_children())
+        self.disks=list((self.info or {}).get("disks") or [])
+        for i,d in enumerate(self.disks):
+            tag=("","warn","bad","unknown")[d["state"]]
+            iid="d%d"%i
+            # Open the Windows disk and any disk that needs a look; the rest show their one-line summary.
+            opened=d.get("system") or d["state"] in (1,2) or len(self.disks)==1
+            t.insert("","end",iid=iid,text="하드디스크 %d · %s"%(d["index"],d.get("model") or "이름 없음"),open=bool(opened),
+                     values=(_hd_summary(d),),tags=tuple(x for x in (tag,"head") if x))
+            for j,(a,b) in enumerate(_hd_items(d)):
+                t.insert(iid,"end",iid="%s.%d"%(iid,j),text=a,values=(b,),tags=(tag,) if j==0 and tag else ())
+        kids=t.get_children()
+        if kids:
+            t.selection_set(kids[0])
+            t.focus(kids[0])
+    def disk_pick(self):
+        sel=self.disktree.selection()
+        if not sel:return None
+        try:return self.disks[int(sel[0][1:].partition(".")[0])]
+        except (ValueError,IndexError):return None
+    def disk_missing(self):
+        return any(not d.get("smart") or (d["smart"].get("source")=="SMART" and not d["smart"].get("thresholds")) for d in self.disks
+                   if d.get("busno")!=7)
+    def disk_detail(self):
+        d=self.disk_pick()
+        if d:return self.show_text("하드디스크 정보",_hd_detail(d))
+    def elevate(self):
+        if getattr(self.root,"is_testing",False):return
+        q=("일부 하드디스크 상태 값(S.M.A.R.T. 기준값 등)은 관리자 권한으로 열어야 읽을 수 있습니다.\n\n"
+           "관리자 권한으로 프로그램을 다시 열까요? 지금 창은 닫힙니다.")
+        if not _ds_mb.askyesno("관리자 권한",q,parent=self.root):return
+        try:code=_cl_run_as_admin(self.root.winfo_id())
+        except OSError as exc:
+            _ds_mb.showwarning("관리자 권한",_ds_display(exc),parent=self.root)
+            return
+        if code:
+            self.why.configure(text="관리자 권한으로 열지 않았습니다. 읽을 수 있는 값만 보여 줍니다." if code==5 else "관리자 권한으로 다시 열지 못했습니다. (코드 %s)"%code)
+            return
+        app=getattr(self.root,"_ss_app",None)
+        if app:app.close()
+        else:self.root.destroy()
+    def usb_pick(self):
+        sel=self.usbtree.selection()
+        if not sel:return None,None
+        head,_,part=sel[0][1:].partition(".")
+        try:r=self.usb[int(head)]
+        except (ValueError,IndexError):return None,None
+        f=r["functions"][int(part)] if part and int(part)<len(r["functions"]) else None
+        return r,f
+    def usb_detail(self):
+        r,f=self.usb_pick()
+        if r:return self.show_text("USB 장치 정보",_ub_detail(r))
+    def show_text(self,title,text):
+        win=_ds_tk.Toplevel(self.root)
+        win.title(title)
+        win.configure(bg=_UI_BG)
+        w,h=min(700,self.root.winfo_screenwidth()-40),min(480,self.root.winfo_screenheight()-80)
+        win.geometry("%dx%d"%(w,h))
+        win.transient(self.root)
+        box=_ds_tk.Text(win,wrap="word",font=_ui_font(13),bd=0,padx=12,pady=10,bg="white",fg=_DS_INK,highlightthickness=0)
+        bar=_ui_frame(win)
+        bar.pack(side="bottom",fill="x",padx=12,pady=10)
+        box.pack(side="top",fill="both",expand=True,padx=12,pady=(12,0))
+        box.insert("1.0",text)
+        box.configure(state="disabled")
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            done.configure(text="복사했습니다.")
+        _ui_button(bar,"닫기",win.destroy,"soft",13).pack(side="right")
+        _ui_button(bar,"복사",copy,"primary",13).pack(side="right",padx=8)
+        done=_ui_label(bar,"확인만 합니다. 장치나 하드디스크의 설정은 바꾸지 않습니다.",12,False,_DS_NOTE)
+        done.pack(side="left")
+        win.bind("<Escape>",lambda e:win.destroy())
+        self.usbwin=win
+        return win
     def attach_updater(self,updater):
         self.updater=updater
         updater.listeners.append(self.show_versions)
@@ -175,9 +303,18 @@ class _UIDevice:
             else:frame.grid_remove()
         tree=self.tables[index][1]
         n=len(tree.get_children())
-        self.count.configure(text=("등록 %d종"%n) if index==3 else ("%d개"%n if self.info else ""))
+        if index==5 and self.info:
+            n=len(self.disks)
+            bad=sum(1 for d in self.disks if d["state"]==2)
+            warn=sum(1 for d in self.disks if d["state"]==1)
+            self.count.configure(text="하드디스크 %d개"%n+(" · 위험 %d"%bad if bad else "")+(" · 주의 %d"%warn if warn else ""))
+        elif index==4 and self.info:
+            dev,bad,warn=_ub_counts(self.usb)
+            coms=len(_ub_coms(self.usb))
+            self.count.configure(text="USB %d개 · COM %d개"%(dev,coms)+(" · 문제 %d"%bad if bad else "")+(" · 확인 %d"%warn if warn else ""))
+        else:self.count.configure(text=("등록 %d종"%n) if index==3 else ("%d개"%n if self.info else ""))
         empty={0:"등록된 장비와 일치하는 항목이 없습니다." if self.info else "검색 중…",
-               1:"검색 중…",2:"등록된 터치 IC를 찾지 못했습니다.\n목록에 없어도 전체 화면 테스트는 할 수 있습니다." if self.info else "검색 중…"}.get(index)
+               1:"검색 중…",5:"하드디스크를 찾지 못했습니다." if self.info else "검색 중…",4:"연결된 USB 장치와 COM 포트를 찾지 못했습니다." if self.info else "검색 중…",2:"등록된 터치 IC를 찾지 못했습니다.\n목록에 없어도 전체 화면 테스트는 할 수 있습니다." if self.info else "검색 중…"}.get(index)
         if n or not empty:self.empty.place_forget()
         else:
             self.empty.configure(text=empty)
@@ -191,7 +328,26 @@ class _UIDevice:
         tree=self.tables[self.mode][1]
         sel=tree.selection()
         text="목록 출처: 아임유·빅솔론 홈페이지와 아임유 드라이버 목록. 본체 정보에 모델명이 없으면 후보로만 표시합니다."
-        if self.mode==2:
+        show=self.mode==5 and bool(self.info) and self.disk_missing() and not _cl_is_admin()
+        if show and not self.adminbtn.winfo_ismapped():self.adminbtn.pack(side="right",padx=(0,8),before=self.count)
+        elif not show and self.adminbtn.winfo_ismapped():self.adminbtn.pack_forget()
+        if self.mode==5:
+            d=self.disk_pick()
+            if not d:text="하드디스크 상태는 읽기만 합니다. 하드디스크에 아무것도 쓰지 않습니다."
+            else:text=_hd_why(d)+" · 더블클릭하면 S.M.A.R.T. 전체 값"
+        elif self.mode==4:
+            r,f=self.usb_pick()
+            if not r:text="USB 장치와 COM 포트입니다. 정상·드라이버 없음·오류 코드는 장치 관리자와 같은 기준이고, 설정은 바꾸지 않습니다."
+            else:
+                item=f or r
+                d=item["driver"]
+                bits=[item["why"] if item["level"] else ""]
+                if not f and r.get("onboard"):bits.append(r["com"]+" · "+r.get("where","본체")+" COM 포트(USB 아님)")
+                elif not f:bits+=[r["com"] and r["com"]+" 사용",r["vendor"] and "제조사 "+r["vendor"],r["location"] and "위치 "+r["location"]]
+                if d:bits.append(" · ".join(x for x in (d["inf"],f and f["service"] and "("+f["service"]+")") if x))
+                bits.append("더블클릭하면 자세히")
+                text=" · ".join(x for x in bits if x)
+        elif self.mode==2:
             r=self.record()
             text=("권장 프로그램: "+r["utility"]) if r else "전체 화면에서 짧게 누르면 원, 움직이면 선이 남습니다.  R 초기화  F2 메뉴 이동  Esc 종료"
         elif sel and self.mode in (0,3):
