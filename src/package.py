@@ -62,6 +62,7 @@ V8="36383698d37265962ca8d8d617cfc09f8f8af48833fba2f6f170bc9a47bae382"
 V9="501e1f53cb187da4593be4a07e75109c5860d78db2bf89e2cef185f14e2509bb"
 V10="dc8cb9461e79cd3cc9fab42c12948ec3302ea45578f770a81a43ab7d06fe0568"  # v10: USB 체크 (32-bit, all PCs)
 V11="e046a5465837dfa7648ee44452fba5ce7e9c230d21b76063391aa7017cb25bbf"  # v11 final: 로고테스트(프린터 선택), 프린터 세팅, USB 직접, PC 이름, SPP-300 메모리 스위치 (32-bit, all PCs)
+V12="31e3d3c0d4b5bb6a08da34654dc5e2804611e41342caf6d886714cbea2fa1b66"  # v12 final: CPP3000 딥스위치 켜기 값 77로 고침 (32-bit, all PCs)
 BASE_NAME="신신엠앤씨_프린터_터치패널테스트_나무로고.exe"
 NAME="신신엠엔씨-테스트.exe"
 
@@ -101,7 +102,7 @@ def build(original,output):
     if original.resolve()==output.resolve() or output.exists() and original.samefile(output):
         raise ValueError("원본과 다른 출력 경로가 필요합니다.")
     old=original.read_bytes()
-    if hashlib.sha256(old).hexdigest() not in (PREVIOUS,EARLY,PREV2,RELEASE,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11):
+    if hashlib.sha256(old).hexdigest() not in (PREVIOUS,EARLY,PREV2,RELEASE,V2,V3,V4,V5,V6,V7,V8,V9,V10,V11,V12):
         raise ValueError("이 배포본의 통합 EXE 또는 기존 나무 로고 버전의 실행 파일을 지정해 주세요.")
     start,tocpos,pyvers,pylib,entries=parse(old)
     prior=[r for r in entries if r[0]=="sinsin_touch_bootstrap"]

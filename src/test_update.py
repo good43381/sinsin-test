@@ -11,9 +11,9 @@ def pe(machine,body):
     return b"MZ"+bytes(0x3A)+(0x40).to_bytes(4,"little")+b"PE\0\0"+machine.to_bytes(2,"little")+body
 NEW=pe(0x14C,b"new program "*1000)
 SHA=hashlib.sha256(NEW).hexdigest()
-URL="https://github.com/%s/%s/releases/download/v12/sinsin-test.exe"%(OWNER,REPO)
+URL="https://github.com/%s/%s/releases/download/v13/sinsin-test.exe"%(OWNER,REPO)
 
-def release(tag="v12",body=None,assets=None,**kw):
+def release(tag="v13",body=None,assets=None,**kw):
     rel=dict(tag_name=tag,draft=False,prerelease=False,html_url="https://github.com/%s/%s/releases/tag/%s"%(OWNER,REPO,tag),
              body="새 기능 설명\nSHA256: "+SHA if body is None else body,
              assets=[dict(name="sinsin-test.exe",size=len(NEW),browser_download_url=URL)] if assets is None else assets)
@@ -43,23 +43,23 @@ class Versions(unittest.TestCase):
         self.assertEqual(v("v7.1"),(7,1))
         self.assertIsNone(v("release-8"))
         self.assertIsNone(v(""))
-        self.assertEqual(ctx["_UP_VERSION"],11)
+        self.assertEqual(ctx["_UP_VERSION"],12)
 
 class Check(unittest.TestCase):
     def test_newer(self):
         info=ctx["_up_check"](api(release()))
         self.assertEqual(info["state"],"newer")
-        self.assertEqual((info["tag"],info["url"],info["size"],info["sha256"]),("v12",URL,len(NEW),SHA))
+        self.assertEqual((info["tag"],info["url"],info["size"],info["sha256"]),("v13",URL,len(NEW),SHA))
         self.assertEqual(info["notes"],["새 기능 설명"])
         self.assertTrue(info["page"].startswith("https://github.com/%s/%s/releases/"%(OWNER,REPO)))
     def test_same_or_older(self):
-        for tag in ("v11","11","v11.0","v10","v9.9"):
+        for tag in ("v12","12","v12.0","v11","v9.9"):
             self.assertEqual(ctx["_up_check"](api(release(tag)))["state"],"same",tag)
     def test_prerelease_ignored(self):
         self.assertEqual(ctx["_up_check"](api(release(prerelease=True)))["state"],"same")
     def test_asset_problems(self):
         with self.assertRaises(UPError):ctx["_up_check"](api(release(assets=[])))
-        bad=[dict(name="sinsin-test.exe",size=10,browser_download_url="https://github.com/someone/else/releases/download/v12/sinsin-test.exe")]
+        bad=[dict(name="sinsin-test.exe",size=10,browser_download_url="https://github.com/someone/else/releases/download/v13/sinsin-test.exe")]
         with self.assertRaisesRegex(UPError,"저장소"):ctx["_up_check"](api(release(assets=bad)))
         http=[dict(name="sinsin-test.exe",size=10,browser_download_url=URL.replace("https","http"))]
         with self.assertRaises(UPError):ctx["_up_check"](api(release(assets=http)))
@@ -335,13 +335,13 @@ class UI(unittest.TestCase):
         self.assertIn("v%d (GitHub 최신"%(base+2),ctx["_up_data_label"]())
     def test_newer_program_installs_without_asking(self):
         # v9: the user chose to switch to a new version right away, without a question.
-        up=self.run_check(data_doc(1),release("v12"),manual=False)
-        self.assertEqual(self.msgs,[("install","v12","")])
+        up=self.run_check(data_doc(1),release("v13"),manual=False)
+        self.assertEqual(self.msgs,[("install","v13","")])
         self.assertEqual(self.changed,[])
         self.msgs.clear()
-        self.run_check(data_doc(1),release("v12"),manual=True)
-        self.assertEqual(self.msgs,[("install","v12","")])
-        up.offer({"tag":"v12","notes":[]})                             # the same start never installs twice
+        self.run_check(data_doc(1),release("v13"),manual=True)
+        self.assertEqual(self.msgs,[("install","v13","")])
+        up.offer({"tag":"v13","notes":[]})                             # the same start never installs twice
         self.assertEqual(len(self.msgs),1)
     def test_waits_for_printer_test(self):
         waits=[]
@@ -351,7 +351,7 @@ class UI(unittest.TestCase):
         up=ctx["_UPUpdater"](Root(),self.shell,auto=False)
         up.manual=False
         up.install=lambda r:self.msgs.append(("install",r["tag"],""))
-        up.offer({"tag":"v12","notes":[]})
+        up.offer({"tag":"v13","notes":[]})
         self.assertEqual((waits,self.msgs),([5000],[]))
     def test_auto_offline_is_silent(self):
         off=UPError("인터넷에 연결할 수 없습니다.","offline")

@@ -104,7 +104,11 @@ def _ps_dip_byte(picks):
     return sum(1<<k for k in range(8) if not on[k])
 
 def _ps_dip_payload(picks):
-    return [_PS_TSP+bytes((0xC0,0x15,0x14,0x13,0x12,0x11,0x10,0xAA)),      # soft DIP on
+    """The Gprinter tool's main window: 'Enable DIP Setting' (开启DIP设置) sends C0 15..10 77 and restarts;
+    'Set DIP' sends ESC @, A1 10..15 + byte and restarts. (C0 .. AA is the other window's '硬件 DIP 开关 开启', i.e.
+    the printer goes back to its hardware switches, so the soft values were ignored.) Both in one go, one restart."""
+    return [b"\x1b\x40",
+            _PS_TSP+bytes((0xC0,0x15,0x14,0x13,0x12,0x11,0x10,0x77)),      # use the soft DIP values
             _PS_TSP+bytes((0xA1,0x10,0x11,0x12,0x13,0x14,0x15,_ps_dip_byte(picks))),
             _PS_TSP+bytes((0x09,0x09,0x06,0x06,0x66))]                  # restart the printer
 

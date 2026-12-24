@@ -169,8 +169,10 @@ class Settings(unittest.TestCase):
         keys.update(dip1=1,dipbaud=0)                                                # cutter off (DIP1 checked), 9600 (DIP7 checked)
         self.assertEqual(ctx["_ps_dip_byte"](keys),0xBE)
         p=ctx["_ps_dip_payload"](keys)
-        self.assertEqual(p[0],bytes.fromhex("1f1b1fc0151413121110aa"))
-        self.assertEqual(p[2],bytes.fromhex("1f1b1f0909060666"))
+        self.assertEqual(p[0],bytes.fromhex("1b40"))
+        self.assertEqual(p[1],bytes.fromhex("1f1b1fc015141312111077"))      # the tool's 'Enable DIP Setting'
+        self.assertEqual(p[2],bytes.fromhex("1f1b1fa1101112131415be"))
+        self.assertEqual(p[3],bytes.fromhex("1f1b1f0909060666"))
         self.assertEqual(self.ch("CPP3000","density","1"),bytes.fromhex("1f1b1fa906050403020116"))
     def test_usb_list_elsewhere(self):
         self.assertEqual(ctx["_pi_usb_list"](),[]) if __import__("os").name!="nt" else None

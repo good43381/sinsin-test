@@ -328,7 +328,7 @@ def verify(r):
     dipbtn=[b for b in ps.buttons if b.cget("text").startswith("딥스위치")][0];dipbtn.invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==2,1.5)
     dip=sentps[-1][2]
-    assert dip[1]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
+    assert dip[1]==bytes.fromhex("1f1b1fc015141312111077") and dip[2]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
     ps.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);ps.device_changed();pump(r)
     assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==4
     grab(r,"pset_spp")
@@ -423,14 +423,14 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v11"
+    assert app.version.cget("text")=="v12"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
     app.updater.checked=""
     dv.show_versions()
     right=dv.verinfo.cget("text")
-    assert right=="프로그램 v11 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
+    assert right=="프로그램 v12 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
     assert "켤 때마다 자동으로 확인합니다" in dv.datainfo._whole and "데이터 프로그램 내장" in dv.datainfo._whole, dv.datainfo._whole
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
@@ -457,7 +457,7 @@ def verify(r):
     app.updater.notify()
     assert dv.datainfo._whole.startswith("09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
     # v9: versions and the last update time bottom right, inside the window.
-    assert dv.verinfo.cget("text")=="프로그램 v11 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
+    assert dv.verinfo.cget("text")=="프로그램 v12 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
     pump(r,secs=.05)
     page=dv.verinfo.winfo_toplevel()
     assert dv.verinfo.winfo_rootx()+dv.verinfo.winfo_width()<=page.winfo_rootx()+page.winfo_width()
