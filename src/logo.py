@@ -4,6 +4,12 @@
 #   FS p n m                    print NV bit image n
 #   GS v 0 m xL xH yL yH d..    print a raster image once (nothing is stored)
 #   DLE EOT 1                   printer status (real time)
+# v13 (user's request) EPSON EU-m30: FS q / FS p are not in its command list (Epson ESC/POS Command Reference, EU-m30),
+# so it uses NV graphics instead:
+#   GS ( L fn 67  1D 28 4C pL pH 30 43 a=30 kc1 kc2 b=01 xL xH yL yH c=31 d..   define NV graphics (raster), p = 11 + k
+#   GS ( L fn 69  1D 28 4C 06 00 30 45 kc1 kc2 01 01                            print NV graphics kc1 kc2 at 1x
+#   GS ( L fn 66  1D 28 4C 04 00 30 42 kc1 kc2                                  delete NV graphics kc1 kc2
+#   GS ( L fn 65  1D 28 4C 05 00 30 41 'CLR'                                    delete all NV graphics
 import zlib as _lg_zlib
 import base64 as _lg_b64
 import time as _lg_time
@@ -129,6 +135,17 @@ def _lg_nv_print():
     return b"\x1b\x40"+b"\x1c\x70\x01\x00"+b"\n"+_lg_tail("NV LOGO 1 (FS p 1)")
 
 _LG_DEL_GRAPHICS=b"\x1d\x28\x4c\x05\x00\x30\x41\x43\x4c\x52"   # GS ( L fn 65: delete all NV graphics ('C','L','R')
+_LG_EP_KEY=b"01"                 # EU-m30 key code (kc1 kc2 = '0' '1'); a POS program prints it with GS ( L fn 69 "01"
+def _lg_ep_define(bits,W,H,key=_LG_EP_KEY):
+    """EU-m30: delete this key code, then GS ( L fn 67 one-colour raster (rows top to bottom, MSB on the left)."""
+    data,xb=_lg_rows(bits,W,H)
+    p=11+len(data)
+    if not(1<=W<=8192 and 1<=H<=2304) or p>65535:raise ValueError("NV 그래픽으로 저장할 수 없는 크기입니다.")
+    head=bytes((0x1D,0x28,0x4C,p&255,p>>8,0x30,0x43,0x30))+key+bytes((1,W&255,W>>8,H&255,H>>8,0x31))
+    return b"\x1d\x28\x4c\x04\x00\x30\x42"+key+head+bytes(data)
+def _lg_ep_print(key=_LG_EP_KEY):
+    return (b"\x1b\x40"+b"\x1d\x28\x4c\x06\x00\x30\x45"+key+b"\x01\x01"+b"\n"
+            +_lg_tail("NV GRAPHICS %s (GS ( L fn 69)"%key.decode("ascii")))
 def _lg_blank():
     """FS q with one blank 8x8 image. The manual has no command that deletes an FS q image, and FS q removes
     every earlier NV bit image, so this leaves logo 1 empty (FS p 1 then prints nothing visible)."""
@@ -234,8 +251,8 @@ def _lg_load(widget,path):
 
 # ---------- printer connection (prn_io.py) ----------
 _LG_PORTS=_PI_COMS
-def _lg_open(port,baud,size=0,usb=None):
-    return _pi_open(port,baud,size,usb)
+def _lg_open(port,baud,size=0,usb=None,flow=False):
+    return _pi_open(port,baud,size,usb,flow)
 
 def _lg_ask(dev):
     dev.reset_input_buffer()
@@ -246,7 +263,7 @@ def _lg_ask(dev):
 def _lg_find_baud(port,stop=None):
     """Try the usual speeds; the first that answers DLE EOT 1 correctly wins.
     A port that cannot be opened at all (busy, missing) stops the search with that error."""
-    if _pi_is_usb(port):raise ValueError("USB 연결은 속도를 찾을 필요가 없습니다.")
+    if _pi_is_usb(port):raise ValueError("USB·프린터 드라이버 연결은 속도를 찾을 필요가 없습니다.")
     for baud in _LG_FIND:
         if stop is not None and stop.is_set():return None
         with _lg_open(port,baud) as dev:
@@ -257,17 +274,18 @@ def _lg_find_baud(port,stop=None):
                     break
     return None
 
-def _lg_send(port,baud,payload,stored=False,stop=None,usb=None):
+def _lg_send(port,baud,payload,stored=False,stop=None,usb=None,flow=False,wait=25):
     """Write the bytes. After FS q, wait until the printer answers again (it resets after storing).
-    Over USB the status cannot be read back, so it only waits a few seconds."""
-    with _lg_open(port,baud,len(payload),usb) as dev:
+    Over USB or a printer driver the status cannot be read back, so it only waits a few seconds.
+    EU-m30 (flow, wait 60): DTR/DSR flow control; Epson gives up to 60 s for an NV graphics write."""
+    with _lg_open(port,baud,len(payload),usb,flow) as dev:
         dev.reset_output_buffer()
         if dev.write(payload)!=len(payload):raise OSError("일부 데이터만 전송되었습니다.")
         dev.flush()
         if not stored:return "sent"
         _lg_time.sleep(2.0+len(payload)/4000)
         if _pi_is_usb(port):return "silent"
-        end=_lg_time.monotonic()+25
+        end=_lg_time.monotonic()+wait
         while _lg_time.monotonic()<end:
             if stop is not None and stop.is_set():break
             try:
@@ -277,9 +295,11 @@ def _lg_send(port,baud,payload,stored=False,stop=None,usb=None):
             _lg_time.sleep(0.6)
         return "silent"
 
-def _lg_clear(port,baud,stop=None,usb=None,style="bixolon"):
+def _lg_clear(port,baud,stop=None,usb=None,style="bixolon",flow=False):
     """Delete the stored logo. Every tool the user sent does it with FS q and a blank image;
-    for Bixolon GS ( L fn 65 (NV graphics) goes first."""
+    for Bixolon GS ( L fn 65 (NV graphics) goes first. EU-m30 (style 'epson') has NV graphics only: fn 65 alone."""
+    if style=="epson":
+        return _lg_send(port,baud,_LG_DEL_GRAPHICS,True,stop,usb,flow,60)
     if style=="bixolon":
         with _lg_open(port,baud,len(_LG_DEL_GRAPHICS),usb) as dev:
             dev.reset_output_buffer()
@@ -524,46 +544,66 @@ class _UILogo:
             else:
                 self.say(port+"에서 응답이 없습니다. 포트 번호와 케이블을 확인하거나 속도를 직접 골라 주세요. (응답선이 없는 케이블은 찾기가 안 됩니다)",True)
         self.run(port+"에서 프린터 속도를 찾는 중입니다…",lambda stop:_lg_find_baud(port,stop),done)
+    def dev(self):
+        return _PS_DEVICES[_ps_key(self.device.get())]
+    def epson(self):
+        return self.dev().get("logo")=="epson"
     def print_once(self):
         if not self.made:return
         bits,W,H=self.made[:3]
         payload=_lg_raster(bits,W,H)
         port,baud=self.port.get(),self.baud.get()
-        self.run("%s로 로고를 한 번 출력합니다 (저장하지 않음)…"%self.where(),lambda stop:_lg_send(port,baud,payload,usb=self.conn.usb),
+        flow=self.dev().get("flow",False)
+        self.run("%s로 로고를 한 번 출력합니다 (저장하지 않음)…"%self.where(),lambda stop:_lg_send(port,baud,payload,usb=self.conn.usb,flow=flow),
                  lambda v:self.say("보냈습니다. 영수증 모양이 괜찮으면 '프린터에 로고 저장'을 눌러 주세요."))
     def save(self):
         if not self.made or self.busy_elsewhere():return
         bits,W,H,w,h,cut=self.made
         port,baud=self.port.get(),self.baud.get()
+        ep=self.epson()
+        if ep:
+            what=("· 크기 %d×%d점 (%.1fKB), NV 그래픽 키 코드 %s (GS ( L)\n"
+                  "· 같은 키 코드로 저장된 로고만 이 로고로 바뀌고, 다른 키 코드 로고는 그대로 남습니다.\n"
+                  "· 저장에 최대 1분쯤 걸릴 수 있습니다. 그동안 전원을 끄거나 다른 출력을 보내지 마세요.\n")%(W,H,W*H/8/1024,_LG_EP_KEY.decode("ascii"))
+        else:
+            what=("· 크기 %d×%d점 (%.1fKB), 1번 로고 (FS q)\n"
+                  "· 프린터에 FS q로 저장된 기존 로고는 모두 지워지고 이 로고로 바뀝니다.\n"
+                  "· 저장이 끝나면 프린터가 스스로 다시 시작합니다. 그동안 다른 출력을 보내지 마세요.\n")%(W,H,W*H/8/1024)
         ok=_ds_mb.askyesno("프린터에 로고 저장",
-            "%s\n%s 프린터의 메모리에 로고를 저장합니다.\n\n"
-            "· 크기 %d×%d점 (%.1fKB), 1번 로고 (FS q)\n"
-            "· 프린터에 FS q로 저장된 기존 로고는 모두 지워지고 이 로고로 바뀝니다.\n"
-            "· 저장이 끝나면 프린터가 스스로 다시 시작합니다. 그동안 다른 출력을 보내지 마세요.\n"
+            "%s\n%s 프린터의 메모리에 로고를 저장합니다.\n\n%s"
             "· 메모리는 자주 저장하면 상할 수 있어 꼭 필요할 때만 저장해 주세요.\n\n"
-            "저장할까요?"%(self.device.get(),self.where(),W,H,W*H/8/1024),icon="warning",default="no",parent=self.root)
+            "저장할까요?"%(self.device.get(),self.where(),what),icon="warning",default="no",parent=self.root)
         if not ok:return
-        payload=_lg_fsq(bits,W,H,1)
+        payload=_lg_ep_define(bits,W,H) if ep else _lg_fsq(bits,W,H,1)
+        flow=self.dev().get("flow",False)
         def done(state):
             if state=="answered":
                 self.say("저장을 마치고 프린터가 다시 응답했습니다. '저장된 로고 출력'으로 확인해 주세요.")
             else:
-                self.say("보냈지만 프린터 응답은 확인하지 못했습니다. 10초쯤 기다린 뒤 '저장된 로고 출력'으로 확인해 주세요.")
+                self.say("보냈지만 프린터 응답은 확인하지 못했습니다. %s 기다린 뒤 '저장된 로고 출력'으로 확인해 주세요."%("1분쯤" if ep else "10초쯤"))
         self.run("%s로 로고를 저장하는 중입니다. 프린터 전원을 끄지 마세요…"%self.where(),
-                 lambda stop:_lg_send(port,baud,payload,True,stop,self.conn.usb),done)
+                 lambda stop:_lg_send(port,baud,payload,True,stop,self.conn.usb,flow,60 if ep else 25),done)
     def print_nv(self):
         port,baud=self.port.get(),self.baud.get()
-        self.run("%s로 저장된 1번 로고를 출력합니다…"%self.where(),lambda stop:_lg_send(port,baud,_lg_nv_print(),usb=self.conn.usb),
+        ep=self.epson();flow=self.dev().get("flow",False)
+        name="키 코드 %s 로고"%_LG_EP_KEY.decode("ascii") if ep else "1번 로고"
+        self.run("%s로 저장된 %s를 출력합니다…"%(self.where(),name),
+                 lambda stop:_lg_send(port,baud,_lg_ep_print() if ep else _lg_nv_print(),usb=self.conn.usb,flow=flow),
                  lambda v:self.say("보냈습니다. 로고가 안 나오면 아직 저장된 로고가 없거나 속도가 다른 것입니다."))
     def clear(self):
         if self.busy_elsewhere():return
         port,baud=self.port.get(),self.baud.get()
         ok=_ds_mb.askyesno("저장된 로고 지우기",
             "%s\n%s 프린터에 저장된 로고를 지웁니다.\n\n"
-            "· 프린터 메모리의 로고 그림(FS q 로고와 NV 그래픽)이 모두 지워집니다. 되돌릴 수 없습니다.\n"
+            "%s"
             "· 지운 뒤에는 POS 영수증에도 로고가 나오지 않습니다.\n"
-            "· 끝나면 프린터가 스스로 다시 시작합니다. 그동안 다른 출력을 보내지 마세요.\n\n"
-            "지울까요?"%(self.device.get(),self.where()),icon="warning",default="no",parent=self.root)
+            "%s"
+            "지울까요?"%(self.device.get(),self.where(),
+            "· 프린터에 저장된 NV 그래픽이 키 코드와 상관없이 모두 지워집니다. 되돌릴 수 없습니다.\n" if self.epson() else
+            "· 프린터 메모리의 로고 그림(FS q 로고와 NV 그래픽)이 모두 지워집니다. 되돌릴 수 없습니다.\n",
+            "· 끝날 때까지 다른 출력을 보내지 마세요.\n\n" if self.epson() else
+            "· 끝나면 프린터가 스스로 다시 시작합니다. 그동안 다른 출력을 보내지 마세요.\n\n"),
+            icon="warning",default="no",parent=self.root)
         if not ok:return
         def done(state):
             if state=="answered":
@@ -571,7 +611,7 @@ class _UILogo:
             else:
                 self.say("지우는 명령을 보냈지만 프린터 응답은 확인하지 못했습니다. 10초쯤 기다린 뒤 '저장된 로고 출력'으로 확인해 주세요.")
         self.run("%s로 저장된 로고를 지우는 중입니다. 프린터 전원을 끄지 마세요…"%self.where(),
-                 lambda stop:_lg_clear(port,baud,stop,self.conn.usb,_PS_DEVICES[_ps_key(self.device.get())]['clear']),done)
+                 lambda stop,style=self.dev()['clear'],flow=self.dev().get("flow",False):_lg_clear(port,baud,stop,self.conn.usb,style,flow),done)
 
 def _lg_subnav(pages,active,goto):
     """v11 (user's request): 프린터 테스트 | 로고테스트 inside the printer tab, in place of each page's heading."""

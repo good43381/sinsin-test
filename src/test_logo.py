@@ -174,9 +174,86 @@ class Settings(unittest.TestCase):
         self.assertEqual(p[2],bytes.fromhex("1f1b1fa1101112131415be"))
         self.assertEqual(p[3],bytes.fromhex("1f1b1f0909060666"))
         self.assertEqual(self.ch("CPP3000","density","1"),bytes.fromhex("1f1b1fa906050403020116"))
+    def test_driver_names(self):
+        names=ctx["_pi_drv_names"](lambda:["BIXOLON SRP-350III","Microsoft Print to PDF","Fax","OneNote (Desktop)","Microsoft XPS Document Writer","팩스","BIXOLON SRP-350III",""])
+        self.assertEqual(names,["BIXOLON SRP-350III"])
+        self.assertEqual(ctx["_pi_drv_names"](lambda:1/0),[])
+        self.assertTrue(ctx["_pi_is_usb"]("드라이버: X") and ctx["_pi_is_drv"]("드라이버: X") and not ctx["_pi_is_drv"]("USB: X"))
+    def test_driver_open(self):
+        made=[]
+        class Fake:
+            def __init__(self,name):made.append(name)
+        real=ctx["_PIDriver"];ctx["_PIDriver"]=Fake
+        try:
+            ctx["_pi_open"]("드라이버: POS 80",9600,0,{"드라이버: POS 80":"POS 80"})
+            ctx["_pi_open"]("드라이버: Other",9600,0,{})
+        finally:ctx["_PIDriver"]=real
+        self.assertEqual(made,["POS 80","Other"])
     def test_usb_list_elsewhere(self):
         self.assertEqual(ctx["_pi_usb_list"](),[]) if __import__("os").name!="nt" else None
         with self.assertRaises(ValueError):ctx["_pi_open"]("USB: 없음",9600,0,{})
+
+class EpsonEUm30(unittest.TestCase):
+    """v13: EPSON EU-m30 has no FS q / FS p; NV graphics (GS ( L fn 65/66/67/69) and GS ( E settings."""
+    D=ctx["_PS_DEVICES"]
+    def ch(self,key,label):
+        it=[i for i in self.D["EU-m30"]["items"] if i["key"]==key][0]
+        return dict(it["choices"])[label]
+    def test_define(self):
+        b=bits_of(16,2,[(0,0),(9,1)])
+        out=L("ep_define")(b,16,2)
+        self.assertEqual(out[:9],bytes.fromhex("1d284c0400304230 31"))            # fn 66: delete key '01' first
+        k=2*2
+        self.assertEqual(out[9:],bytes.fromhex("1d284c")+bytes((11+k,0))+bytes.fromhex("3043 30 3031 01 1000 0200 31")+bytes.fromhex("8000 0040"))
+    def test_define_limits(self):
+        with self.assertRaises(ValueError):L("ep_define")(bytearray(8*2305),8,2305)
+        out=L("ep_define")(bytearray(576*328),576,328)              # the biggest logo the tab makes
+        p=out[12]+out[13]*256
+        self.assertEqual(p,11+72*328)
+    def test_print_and_clear(self):
+        out=L("ep_print")()
+        self.assertTrue(out.startswith(bytes.fromhex("1b40 1d284c0600304530310101")))
+        self.assertTrue(out.endswith(b"\x1b\x69"))
+        sent=[]
+        real=ctx["_lg_send"]
+        ctx["_lg_send"]=lambda *a,**k:(sent.append(a),"answered")[1]
+        try:self.assertEqual(L("clear")("COM1",115200,None,None,"epson",True),"answered")
+        finally:ctx["_lg_send"]=real
+        self.assertEqual(sent[0][2],ctx["_LG_DEL_GRAPHICS"])         # fn 65 only, no FS q
+        self.assertEqual(sent[0][6:8],(True,60))
+    def test_device(self):
+        d=self.D["EU-m30"]
+        self.assertIn("EU-m30",ctx["_PS_ORDER"])
+        self.assertEqual((d["baud"],d["clear"],d["logo"],d["flow"]),(115200,"epson","epson",True))
+        self.assertIn("EPSON EU-m30",ctx["_ps_names"]())
+    def test_settings(self):
+        IN,OUT=bytes.fromhex("1d2845030001494e"),bytes.fromhex("1d28450400024f5554")
+        self.assertEqual(self.ch("density","70%"),[IN,bytes.fromhex("1d284504000505faff"),OUT])   # 65530
+        self.assertEqual(self.ch("density","100% (기본)")[1],bytes.fromhex("1d2845040005050000"))
+        self.assertEqual(self.ch("density","130%")[1],bytes.fromhex("1d2845040005050600"))
+        self.assertEqual(len(dict(self.D["EU-m30"]["items"][1]["choices"])),13)
+        self.assertEqual(self.ch("speed","1단계 (가장 느림)")[1],bytes.fromhex("1d2845040005060100"))
+        self.assertEqual(self.ch("speed","13단계 (가장 빠름·기본)")[1],bytes.fromhex("1d2845040005060d00"))
+        self.assertEqual(self.ch("width","58mm")[1],bytes.fromhex("1d2845040005030200"))
+        self.assertEqual(self.ch("width","80mm (기본)")[1],bytes.fromhex("1d2845040005030600"))
+        self.assertEqual(self.ch("cover","사용 안 함")[1],bytes.fromhex("1d2845040005640000"))
+        self.assertEqual(self.ch("usbmode","벤더 클래스"),[IN,bytes.fromhex("1d28450300 0f 01 30"),OUT])
+        self.assertEqual(self.ch("baud","9600"),[IN,bytes.fromhex("1d284506000b01")+b"9600",OUT])          # fn 11 a=1 "9600"
+        self.assertEqual(self.ch("baud","115200 (기본)")[1],bytes.fromhex("1d284508000b01")+b"115200")
+    def test_serial_flow(self):
+        made=[]
+        fake=types.ModuleType("serial")
+        fake.EIGHTBITS,fake.PARITY_NONE,fake.STOPBITS_ONE=8,"N",1
+        fake.Serial=lambda **k:made.append(k)
+        old=sys.modules.get("serial");sys.modules["serial"]=fake
+        try:
+            ctx["_pi_open"]("COM3",115200,24000,None,True)
+            ctx["_pi_open"]("COM3",115200,10)
+        finally:
+            if old is None:sys.modules.pop("serial",None)
+            else:sys.modules["serial"]=old
+        self.assertTrue(made[0]["dsrdtr"]);self.assertGreater(made[0]["write_timeout"],60)
+        self.assertFalse(made[1]["dsrdtr"]);self.assertLess(made[1]["write_timeout"],5)
 
 class PCName(unittest.TestCase):
     def test_name(self):

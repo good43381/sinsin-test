@@ -282,8 +282,8 @@ def verify(r):
     grab(r,"logo")
     sentlg=[];asked=[]
     real=d['_lg_send'],d['_lg_clear'],d['_ds_mb'].askyesno
-    d['_lg_send']=lambda port,baud,payload,stored=False,stop=None,usb=None:(sentlg.append((port,baud,payload[:3],stored)),"answered")[1]
-    d['_lg_clear']=lambda port,baud,stop=None,usb=None,style=None:(sentlg.append((port,baud,"clear",style=="bixolon")),"answered")[1]
+    d['_lg_send']=lambda port,baud,payload,stored=False,stop=None,usb=None,flow=False,wait=25:(sentlg.append((port,baud,payload[:3],stored,payload,flow,wait)),"answered")[1]
+    d['_lg_clear']=lambda port,baud,stop=None,usb=None,style=None,flow=False:(sentlg.append((port,baud,"clear",style=="bixolon",style,flow)),"answered")[1]
     d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),False)[1]
     lg.save();pump(r);lg.clear();pump(r)
     assert len(asked)==2 and "기존 로고는 모두 지워" in asked[0][1] and "되돌릴 수 없습니다" in asked[1][1] and not sentlg
@@ -297,6 +297,21 @@ def verify(r):
     assert pump(r,lambda:lg.job is None and len(sentlg)==3,1.5) and sentlg[-1][2]==b"\x1b\x40\x1d"
     lg.clear()
     assert pump(r,lambda:lg.job is None and len(sentlg)==4,1.5) and sentlg[-1][2]=="clear" and "지우고" in lg.status.cget("text")
+    # v13: EPSON EU-m30 stores NV graphics (GS ( L fn 66 + fn 67 key '01'), prints with fn 69, clears with fn 65; DTR/DSR, 60 s
+    lg.device.set(d['_PS_DEVICES']["EU-m30"]["name"]);lg.device_changed();pump(r)
+    assert lg.baud.get()=="115200"
+    asked.clear();lg.save()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==5,1.5)
+    assert "키 코드 01" in asked[-1][1] and "FS q" not in asked[-1][1],asked[-1]
+    p=sentlg[-1]
+    assert p[4][:9]==bytes.fromhex("1d284c040030423031") and p[4][9:12]==b"\x1d\x28\x4c" and p[4][14:17]==b"\x30\x43\x30" and p[5] and p[6]==60,p[:4]
+    lg.print_nv()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==6,1.5) and sentlg[-1][4].startswith(bytes.fromhex("1b401d284c0600304530310101")) and sentlg[-1][5]
+    lg.clear()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==7,1.5) and sentlg[-1][4:]==("epson",True)
+    assert "키 코드와 상관없이" in asked[-1][1]
+    grab(r,"logo_eum30")
+    lg.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);lg.device_changed();pump(r)
     d['_lg_send'],d['_lg_clear'],d['_ds_mb'].askyesno=real
     assert not r.is_testing
     app.select(1);app.select(0);pump(r)
@@ -313,7 +328,7 @@ def verify(r):
     grab(r,"pset_ts")
     sentps=[];asked=[]
     realps=d['_pi_send'],d['_ds_mb'].askyesno
-    d['_pi_send']=lambda port,baud,payload,usb=None,pause=0.0:(sentps.append((port,baud,payload)),"sent")[1]
+    d['_pi_send']=lambda port,baud,payload,usb=None,pause=0.0,flow=False:(sentps.append((port,baud,payload,pause,flow)),"sent")[1]
     d['_ds_mb'].askyesno=lambda *a,**k:(asked.append(a),False)[1]
     ps.vars["baud"].set("115200");ps.buttons[0].invoke();pump(r)
     assert len(asked)==1 and "연결이 끊깁니다" in asked[0][1] and "1F 1B 1F 00 00 01 FF 07" in asked[0][1] and not sentps,asked
@@ -330,11 +345,41 @@ def verify(r):
     dip=sentps[-1][2]
     assert dip[1]==bytes.fromhex("1f1b1fc015141312111077") and dip[2]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
     ps.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);ps.device_changed();pump(r)
-    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==4
+    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==5
     grab(r,"pset_spp")
     ps.vars["baud"].set("9600");ps.buttons[0].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==3,1.5)
     assert sentps[-1][2][1]==b"\x1d\x28\x45\x0a\x00\x03\x0821002222" and ps.conn.baud.get()=="9600",sentps[-1]
+    # v13: EPSON EU-m30 settings (GS ( E fn 1 / fn 5 / fn 2), DTR/DSR; the width warning is in the confirm box
+    ps.device.set(d['_PS_DEVICES']["EU-m30"]["name"]);ps.device_changed();pump(r)
+    assert len(ps.buttons)==6 and ps.conn.baud.get()=="115200"
+    grab(r,"pset_eum30")
+    ps.vars["density"].set("120%");ps.buttons[1].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==4,1.5)
+    assert sentps[-1][2][1]==bytes.fromhex("1d2845040005050400") and sentps[-1][3:]==(0.5,True),sentps[-1]
+    ps.vars["width"].set("58mm");ps.buttons[3].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==5,1.5) and "용지 가이드" in asked[-1][1]
+    ps.vars["baud"].set("9600");ps.buttons[0].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==6,1.5)
+    assert sentps[-1][2][1]==bytes.fromhex("1d284506000b01")+b"9600" and ps.conn.baud.get()=="9600",sentps[-1]
+    ps.vars["baud"].set("115200 (기본)");ps.buttons[0].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==7,1.5) and ps.conn.baud.get()=="115200"
+    del sentps[3:]
+    # v13: installed printer drivers are in the port list (fax / PDF left out); speed and 찾기 are off for them.
+    realenum=d['_pi_drv_enum']
+    d['_pi_drv_enum']=lambda:["BIXOLON SRP-350III","Microsoft Print to PDF","Fax","CPP3000 Printer"]
+    ps.conn.refresh()
+    vals=list(ps.conn.ports.cget("values"))
+    assert "드라이버: BIXOLON SRP-350III" in vals and "드라이버: CPP3000 Printer" in vals and not any("PDF" in v or "Fax" in v for v in vals),vals
+    ps.conn.port.set("드라이버: CPP3000 Printer");ps.conn.changed()
+    assert str(ps.conn.bauds.cget("state"))=="disabled" and str(ps.conn.find.cget("state"))=="disabled"
+    ps.device.set(d['_PS_DEVICES']["CPP3000"]["name"]);ps.device_changed();pump(r)
+    dipbtn=[b for b in ps.buttons if b.cget("text").startswith("딥스위치")][0];dipbtn.invoke()
+    assert "드라이버: CPP3000 Printer" in asked[-1][1],asked[-1]
+    assert pump(r,lambda:ps.job is None and len(sentps)==4,1.5)
+    assert sentps[-1][0]=="드라이버: CPP3000 Printer" and ps.conn.usb["드라이버: CPP3000 Printer"]=="CPP3000 Printer",sentps[-1]
+    grab(r,"pset_driver")
+    d['_pi_drv_enum']=realenum;ps.conn.port.set("COM1");ps.conn.refresh()
     d['_pi_send'],d['_ds_mb'].askyesno=realps
     assert not r.is_testing
     nav=[w for box in ps.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
@@ -423,14 +468,14 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v12"
+    assert app.version.cget("text")=="v13"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
     app.updater.checked=""
     dv.show_versions()
     right=dv.verinfo.cget("text")
-    assert right=="프로그램 v12 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
+    assert right=="프로그램 v13 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
     assert "켤 때마다 자동으로 확인합니다" in dv.datainfo._whole and "데이터 프로그램 내장" in dv.datainfo._whole, dv.datainfo._whole
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
@@ -457,7 +502,7 @@ def verify(r):
     app.updater.notify()
     assert dv.datainfo._whole.startswith("09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
     # v9: versions and the last update time bottom right, inside the window.
-    assert dv.verinfo.cget("text")=="프로그램 v12 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
+    assert dv.verinfo.cget("text")=="프로그램 v13 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
     pump(r,secs=.05)
     page=dv.verinfo.winfo_toplevel()
     assert dv.verinfo.winfo_rootx()+dv.verinfo.winfo_width()<=page.winfo_rootx()+page.winfo_width()

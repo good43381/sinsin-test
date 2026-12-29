@@ -7,6 +7,11 @@
 #                set 1D 28 45 0A 00 03 n + 8 characters bit 8..bit 1 ('1' on, '0' off, '2' keep), end 1D 28 45 04 00 02 'OUT';
 #                the bit tables are the SPP-300 user manual's (Manual_User_SPP-300_KOR_V1.00).
 #   (SAM4S GIANT-100 was taken off the list at the user's request.)
+#   EU-m30       (v13, user's request) Epson ESC/POS Command Reference, EU-m30 command list: user setting mode GS ( E fn 1
+#                'IN' / fn 2 'OUT' (ends the mode with a software reset), customized values fn 5 [a nL nH]
+#                (a=3 paper width 2/6, a=5 density 65530..6 = 70..130%, a=6 speed 1..13, a=100 autocut on cover close 0/1),
+#                USB class fn 15 a=1 d=48 vendor / 49 printer, serial speed fn 11 a=1 + ASCII digits (the EU-m30 Developer's
+#                Guide rev D 3.5.2 (5) names fn 11; the reference's fn 11 tables list EU-m30 with a=1..4, default "115200").
 _PS_TSP=b"\x1f\x1b\x1f"
 def _ps_ts(group,item,value=None):
     return _PS_TSP+bytes((0,0,1,group,item))+(bytes((value,)) if value is not None else b"")
@@ -23,6 +28,19 @@ def _ps_bxl(sw,on):
 def _ps_bits(sw,names,rows):
     """rows: (label, string of bits as the manual prints them, highest bit first) for the bit numbers in names."""
     return [(label,_ps_bxl(sw,{b:int(v) for b,v in zip(names,pattern)})) for label,pattern in rows]
+
+def _ps_ep(a,n):
+    """EU-m30 customized value (GS ( E fn 5) inside user setting mode. n is 0..65535 (negative density wraps)."""
+    n&=0xFFFF
+    return [_PS_BXL_IN,b"\x1d\x28\x45\x04\x00\x05"+bytes((a,n&255,n>>8)),_PS_BXL_OUT]
+def _ps_ep_baud(bps):
+    digits=str(bps).encode("ascii")
+    return [_PS_BXL_IN,bytes((0x1d,0x28,0x45,2+len(digits),0,0x0b,1))+digits,_PS_BXL_OUT]
+def _ps_ep_usb(d):
+    return [_PS_BXL_IN,b"\x1d\x28\x45\x03\x00\x0f\x01"+bytes((d,)),_PS_BXL_OUT]
+def _ps_ep_density():
+    order=[100]+[p for p in range(70,135,5) if p!=100]
+    return [("%d%%%s"%(p," (기본)" if p==100 else ""),_ps_ep(5,(p-100)//5)) for p in order]
 
 # choice lists: (label, bytes or list of bytes)
 _PS_DEVICES={
@@ -85,7 +103,21 @@ _PS_DEVICES={
         dict(key="feed",label="절단 후 이송",choices=[("%dmm"%n,bytes((0x1F,0x43,n))) for n in (0,3,5,7,10,15,20)]),
       ]),
 }
-_PS_ORDER=("SPP-300","TS","CPP3000","SCP")
+_PS_DEVICES["EU-m30"]=dict(name="EPSON EU-m30",baud=115200,clear="epson",logo="epson",flow=True,pause=0.5,
+      note="EU-m30 매뉴얼과 Epson 명령 자료의 사용자 설정 명령(GS ( E)입니다. 적용하면 프린터가 다시 시작합니다.",
+      items=[
+        dict(key="baud",label="통신 속도",baud=True,choices=[("%d%s"%(b," (기본)" if b==115200 else ""),_ps_ep_baud(b))
+             for b in (115200,57600,38400,19200,9600,4800,2400)]),
+        dict(key="density",label="인쇄 농도",choices=_ps_ep_density()),
+        dict(key="speed",label="인쇄 속도",choices=[("%d단계%s"%(n," (가장 빠름·기본)" if n==13 else (" (가장 느림)" if n==1 else "")),_ps_ep(6,n))
+             for n in range(13,0,-1)]),
+        dict(key="width",label="용지 폭",choices=[("80mm (기본)",_ps_ep(3,6)),("58mm",_ps_ep(3,2))],
+             warn="58mm로 쓰려면 58mm 용지 가이드를 먼저 끼워야 합니다. Epson 안내로는 58mm로 쓴 뒤 80mm로 되돌리면 안 됩니다(헤드·커터 손상)."),
+        dict(key="cover",label="커버 닫으면 자동 절단",choices=[("사용 (기본)",_ps_ep(100,1)),("사용 안 함",_ps_ep(100,0))]),
+        dict(key="usbmode",label="USB 모드",usb=True,choices=[("프린터 클래스 (기본)",_ps_ep_usb(49)),("벤더 클래스",_ps_ep_usb(48))],
+             warn="벤더 클래스로 바꾸면 Windows USB 프린터 목록과 일반 드라이버로는 연결되지 않고 Epson 전용 드라이버가 필요합니다."),
+      ])
+_PS_ORDER=("SPP-300","TS","CPP3000","SCP","EU-m30")
 def _ps_names():return [_PS_DEVICES[k]["name"] for k in _PS_ORDER]
 def _ps_key(name):
     for k in _PS_ORDER:
@@ -117,7 +149,7 @@ def _ps_hex(payload):
     return " | ".join(" ".join("%02X"%b for b in p) for p in parts)
 
 class _PSConn:
-    """Port (COM1..10 and USB printers) and speed with 찾기, shared by 로고테스트 and 프린터 세팅."""
+    """Port (COM1..10, USB printers and printer drivers) and speed with 찾기, shared by 로고테스트 and 프린터 세팅."""
     def __init__(self,owner,parent,root,row0):
         self.owner=owner
         self.usb={}
@@ -140,6 +172,7 @@ class _PSConn:
         try:found=_pi_usb_list()
         except Exception:found=[]
         self.usb={_PI_USB_TAG+label:path for label,path in found}
+        self.usb.update({_PI_DRV_TAG+name:name for name in _pi_drv_names()})      # v13: installed printer drivers
         self.ports.configure(values=list(_PI_COMS)+list(self.usb))
         if _pi_is_usb(self.port.get()) and self.port.get() not in self.usb:self.port.set("COM1")
         self.changed()
@@ -260,18 +293,21 @@ class _UIPrinterSet:
     def apply(self,it):
         choice,payload=it["choices"][self.pick(it)]
         lines=["· %s → %s"%(it["label"],choice)]
-        if it.get("baud"):lines.append("· 적용하면 지금 속도로는 연결이 끊깁니다. 새 속도 %s bps로 다시 연결해야 합니다."%choice)
+        if it.get("baud"):lines.append("· 적용하면 지금 속도로는 연결이 끊깁니다. 새 속도 %s bps로 다시 연결해야 합니다."%choice.split()[0])
         if it.get("usb"):lines.append("· USB 연결 방식이 바뀝니다. USB를 다시 꽂거나 드라이버가 달라질 수 있습니다.")
+        if it.get("warn"):lines.append("· "+it["warn"])
         lines.append("· 보내는 명령: "+_ps_hex(payload))
         if not self.confirm(it["label"],lines):return
         port,baud,usb=self.conn.get()
         def done(v):
             msg="%s을(를) %s(으)로 보냈습니다."%(it["label"],choice)
             if it.get("baud") and not _pi_is_usb(port):
-                self.conn.baud.set(choice);msg+=" 이제 %s bps로 연결합니다. 안 되면 프린터를 껐다 켠 뒤 '찾기'를 눌러 주세요."%choice
+                self.conn.baud.set(choice.split()[0]);msg+=" 이제 %s bps로 연결합니다. 안 되면 프린터를 껐다 켠 뒤 '찾기'를 눌러 주세요."%choice.split()[0]
             else:msg+=" 셀프 테스트나 시험 출력으로 바뀌었는지 확인해 주세요."
             self.say(msg)
-        self.run("%s 설정을 보내는 중입니다…"%it["label"],lambda stop:_pi_send(port,baud,payload,usb,0.3),done)
+        dev=_PS_DEVICES[self.key()]
+        self.run("%s 설정을 보내는 중입니다…"%it["label"],
+                 lambda stop:_pi_send(port,baud,payload,usb,dev.get("pause",0.3),dev.get("flow",False)),done)
     def apply_dip(self):
         dev=_PS_DEVICES["CPP3000"]
         picks={it["key"]:self.pick(it) for it in dev["items"] if "dip" in it or it.get("dipbaud")}

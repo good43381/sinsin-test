@@ -6,9 +6,87 @@ import time as _pi_time
 _PI_COMS=tuple("COM%d"%n for n in range(1,11))
 _PI_USBPRINT=b"\xad\x8f\xd7\x28\x12\x5a\xd1\x11\xae\x5b\x00\x00\xf8\x79\xe1\x5c"   # GUID_DEVINTERFACE_USBPRINT {28d78fad-5a12-11d1-ae5b-0000f879e15c}
 _PI_USB_TAG="USB: "
+_PI_DRV_TAG="드라이버: "        # v13 (user's request): an installed Windows printer, sent as a RAW print job
+_PI_DRV_SKIP=("fax","pdf","xps","onenote","팩스")
+
+def _pi_is_drv(name):
+    return str(name).startswith(_PI_DRV_TAG)
 
 def _pi_is_usb(name):
-    return str(name).startswith(_PI_USB_TAG)
+    """True for every connection without a COM speed: a USB printer or a printer driver."""
+    return str(name).startswith(_PI_USB_TAG) or _pi_is_drv(name)
+
+class _PIDriver:
+    """One RAW job through the Windows spooler (OpenPrinter, StartDocPrinter 'RAW', WritePrinter).
+    The driver's own port (COM, USB, LAN) carries the bytes unchanged; status cannot be read."""
+    def __init__(self,printer,doc="신신엠엔씨-테스트"):
+        ws=_pi_ct.WinDLL("winspool.drv",use_last_error=True)
+        ct=_pi_ct
+        class DOC(ct.Structure):
+            _fields_=[("name",ct.c_wchar_p),("out",ct.c_wchar_p),("dtype",ct.c_wchar_p)]
+        ws.OpenPrinterW.argtypes=[ct.c_wchar_p,ct.POINTER(ct.c_void_p),ct.c_void_p]
+        ws.StartDocPrinterW.argtypes=[ct.c_void_p,ct.c_uint32,ct.POINTER(DOC)]
+        ws.StartPagePrinter.argtypes=[ct.c_void_p]
+        ws.WritePrinter.argtypes=[ct.c_void_p,ct.c_char_p,ct.c_uint32,ct.POINTER(ct.c_uint32)]
+        for f in (ws.EndPagePrinter,ws.EndDocPrinter,ws.ClosePrinter):f.argtypes=[ct.c_void_p]
+        self.ws=ws;self.h=None;self.doc=False
+        h=ct.c_void_p()
+        if not ws.OpenPrinterW(printer,ct.byref(h),None) or not h.value:
+            raise OSError("프린터 '%s'를 열지 못했습니다 (오류 %d). 프린터 이름이나 스풀러 상태를 확인해 주세요."%(printer,ct.get_last_error()))
+        self.h=h.value
+        info=DOC(doc,None,"RAW")
+        if not ws.StartDocPrinterW(self.h,1,ct.byref(info)):
+            err=ct.get_last_error();self.close()
+            if err==1804:raise OSError("이 드라이버는 RAW 데이터를 받지 않습니다 (오류 1804). 제조사 드라이버나 'Generic / Text Only' 드라이버를 써 주세요.")
+            raise OSError("인쇄 작업을 시작하지 못했습니다 (오류 %d)."%err)
+        self.doc=True
+        ws.StartPagePrinter(self.h)
+    def __enter__(self):return self
+    def __exit__(self,*a):self.close();return False
+    def close(self):
+        if self.h:
+            if self.doc:
+                self.ws.EndPagePrinter(self.h);self.ws.EndDocPrinter(self.h);self.doc=False
+            self.ws.ClosePrinter(self.h);self.h=None
+    def reset_input_buffer(self):pass
+    def reset_output_buffer(self):pass
+    def flush(self):pass
+    def read(self,n):return b""
+    def write(self,data):
+        data=bytes(data);done=0
+        while done<len(data):
+            part=data[done:done+4096];n=_pi_ct.c_uint32(0)
+            if not self.ws.WritePrinter(self.h,part,len(part),_pi_ct.byref(n)) or n.value==0:
+                raise OSError("프린터 드라이버로 보내지 못했습니다 (오류 %d)."%_pi_ct.get_last_error())
+            done+=n.value
+        return done
+
+def _pi_drv_names(enum=None):
+    """Installed printers (local and connected), without fax / PDF / XPS / OneNote. Windows only; [] elsewhere."""
+    if enum is None:
+        try:enum=_pi_drv_enum
+        except NameError:return []
+    try:names=enum()
+    except Exception:return []
+    out=[]
+    for n in names:
+        if n and not any(k in n.lower() for k in _PI_DRV_SKIP) and n not in out:out.append(n)
+    return out
+
+def _pi_drv_enum():
+    ct=_pi_ct
+    try:ws=ct.WinDLL("winspool.drv",use_last_error=True)
+    except Exception:return []
+    class PI4(ct.Structure):
+        _fields_=[("name",ct.c_wchar_p),("server",ct.c_wchar_p),("attr",ct.c_uint32)]
+    ws.EnumPrintersW.argtypes=[ct.c_uint32,ct.c_wchar_p,ct.c_uint32,ct.c_void_p,ct.c_uint32,ct.POINTER(ct.c_uint32),ct.POINTER(ct.c_uint32)]
+    need=ct.c_uint32(0);cnt=ct.c_uint32(0)
+    ws.EnumPrintersW(6,None,4,None,0,ct.byref(need),ct.byref(cnt))      # PRINTER_ENUM_LOCAL | PRINTER_ENUM_CONNECTIONS
+    if not need.value:return []
+    buf=ct.create_string_buffer(need.value)
+    if not ws.EnumPrintersW(6,None,4,buf,need.value,ct.byref(need),ct.byref(cnt)):return []
+    arr=ct.cast(buf,ct.POINTER(PI4*cnt.value)).contents
+    return [p.name for p in arr if p.name]
 
 class _PIUSB:
     """WriteFile to \\\\?\\usb#vid_...#{28d78fad-...}. Reading status is not used over USB."""
@@ -95,8 +173,12 @@ def _pi_usb_list():
         res.append((label if seen[label]==1 else "%s #%d"%(label,seen[label]),path))
     return res
 
-def _pi_open(port,baud,size=0,usb=None):
-    """port is COM1..COM10 or a 'USB: name' entry; usb maps those names to device paths."""
+def _pi_open(port,baud,size=0,usb=None,flow=False):
+    """port is COM1..COM10, a 'USB: name' or a '드라이버: name' entry; usb maps those names to device paths / printer names.
+    flow=True (EU-m30): DTR/DSR hardware flow control, because its receive buffer is only 4 KB."""
+    if _pi_is_drv(port):
+        name=(usb or {}).get(port) or port[len(_PI_DRV_TAG):]
+        return _PIDriver(name)
     if _pi_is_usb(port):
         path=(usb or {}).get(port)
         if not path:raise ValueError("USB 프린터를 다시 찾아 주세요 (포트 목록 새로고침).")
@@ -104,12 +186,13 @@ def _pi_open(port,baud,size=0,usb=None):
     if port not in _PI_COMS:raise ValueError("지원하지 않는 포트입니다.")
     import serial as wire
     return wire.Serial(port=port,baudrate=int(baud),bytesize=wire.EIGHTBITS,parity=wire.PARITY_NONE,
-                       stopbits=wire.STOPBITS_ONE,timeout=0.4,write_timeout=size*10/int(baud)+3)
+                       stopbits=wire.STOPBITS_ONE,timeout=0.4,dsrdtr=bool(flow),
+                       write_timeout=size*10/int(baud)+(90 if flow else 3))
 
-def _pi_send(port,baud,payload,usb=None,pause=0.0):
+def _pi_send(port,baud,payload,usb=None,pause=0.0,flow=False):
     """Send one or more commands (a list sends each, with a short pause between)."""
     parts=payload if isinstance(payload,(list,tuple)) else [payload]
-    with _pi_open(port,baud,sum(len(p) for p in parts),usb) as dev:
+    with _pi_open(port,baud,sum(len(p) for p in parts),usb,flow) as dev:
         dev.reset_output_buffer()
         for k,p in enumerate(parts):
             if k and pause:_pi_time.sleep(pause)
