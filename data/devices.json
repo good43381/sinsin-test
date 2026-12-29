@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "data_version": 12,
+  "data_version": 13,
   "min_app": 7,
-  "updated": "2026-12-22",
+  "updated": "2026-12-29",
   "brands": {
     "아임유": ["IMU", "IMUPOS", "아임유"],
     "빅솔론": ["BIXOLON", "빅솔론"]
@@ -132,6 +132,21 @@
       "verdict": "사용자 실측: J200 POS",
       "note": "실측 장비: O.E.M / ADMB-9100P 보드(본체 버전 1.7), Celeron J1900, Windows 10 Enterprise 2016 LTSB 32비트, 1024×768, COM 6개, 터치 29BD:4101(아직 이름 모르는 터치 IC라 조건에 안 넣음). 'J200 (키오스크 버전)'과 보드·CPU·화면·BIOS 번호가 같아 BIOS 날짜(11/05/2020)로 구분. BIOS가 업데이트되면 후보로만 나옴",
       "source": "사용자 장비 실측 (2026-12-22, 'PC 정보 복사' 결과); 이름은 사용자 말 'J200 포스 넣어줘'"
+    },
+    {
+      "maker": "아임유",
+      "name": "G250",
+      "kind": "POS",
+      "cpu": ["J4125"],
+      "cpu_label": "Celeron J4125",
+      "res": [[1024, 768]],
+      "touch": ["ACDC"],
+      "com": 7,
+      "smbios": [["SystemManufacturer", "O.E.M"], ["SystemProductName", "WKU-J4125-D"], ["BaseBoardManufacturer", "O.E.M"], ["BaseBoardProduct", "WKU-J4125-D"], ["BIOSVendor", "American Megatrends Inc."]],
+      "bios": [["BIOSVersion", "1.3"], ["BIOSReleaseDate", "08/05/2021"]],
+      "verdict": "사용자 실측: 아임유 G250",
+      "note": "실측 장비: O.E.M / WKU-J4125-D 보드(본체·보드 버전 1.3), Celeron J4125, Windows 10 Enterprise 2016 LTSB 64비트, 1024×768, COM 7개(COM7은 CP210x USB 직렬 10C4:EA60), ACDC 터치 32D7:0002, TAMMUZ SSD 128GB. 빅솔론 K1 키오스크와 CPU·터치가 같지만 보드 이름(WKU-J4125-D)으로 구분",
+      "source": "사용자 장비 실측 (2026-12-29, 'PC 정보 복사' 결과); 이름은 사용자 말 'G250으로 장비등록해줘', '아임유 G250'"
     }
   ]
 }
