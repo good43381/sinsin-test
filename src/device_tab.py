@@ -77,6 +77,9 @@ class _UIDevice:
         for tag,color in (("bad","#B42318"),("warn","#8A5A00"),("unknown",_DS_NOTE)):self.disktree.tag_configure(tag,foreground=color)
         self.disktree.tag_configure("head",font=_ui_font(13,True))
         self.disktree.bind("<Double-1>",lambda e:self.disk_detail())
+        self.cattree=self.tables[3][1]                 # v14: 장비 목록 — double-click shows the whole row
+        self.cattree.bind("<Double-1>",lambda e:self.model_detail())
+        self.cattree.bind("<Return>",lambda e:self.model_detail())
         self.disktree.bind("<Return>",lambda e:self.disk_detail())
         self.empty=_ui_label(box,"",14,False,_DS_NOTE,justify="center",anchor="center",bg="white")
         self.note=_ui_label(p,"",13,False,_DS_NOTE,width=1)
@@ -242,7 +245,11 @@ class _UIDevice:
     def usb_detail(self):
         r,f=self.usb_pick()
         if r:return self.show_text("USB 장치 정보",_ub_detail(r))
-    def show_text(self,title,text):
+    def model_detail(self):
+        sel=self.cattree.selection()
+        if sel and int(sel[0])<len(_DI_MODELS):
+            return self.show_text("장비 정보",_di_detail(_DI_MODELS[int(sel[0])]),"장비 목록에 등록된 내용입니다. 이 PC의 설정은 바꾸지 않습니다.")
+    def show_text(self,title,text,note="확인만 합니다. 장치나 하드디스크의 설정은 바꾸지 않습니다."):
         win=_ds_tk.Toplevel(self.root)
         win.title(title)
         win.configure(bg=_UI_BG)
@@ -261,7 +268,7 @@ class _UIDevice:
             done.configure(text="복사했습니다.")
         _ui_button(bar,"닫기",win.destroy,"soft",13).pack(side="right")
         _ui_button(bar,"복사",copy,"primary",13).pack(side="right",padx=8)
-        done=_ui_label(bar,"확인만 합니다. 장치나 하드디스크의 설정은 바꾸지 않습니다.",12,False,_DS_NOTE)
+        done=_ui_label(bar,note,12,False,_DS_NOTE)
         done.pack(side="left")
         win.bind("<Escape>",lambda e:win.destroy())
         self.usbwin=win
@@ -354,7 +361,8 @@ class _UIDevice:
             i=int(sel[0])
             m=(self.results[i]["model"] if self.mode==0 and i<len(self.results) else _DI_MODELS[i] if self.mode==3 else None)
             why="근거 "+"; ".join(self.results[i]["reasons"]) if self.mode==0 and i<len(self.results) else ""
-            if m:text=" · ".join(x for x in (why,m["note"],m["printer"] and "프린터 "+m["printer"],"출처 "+m["source"]) if x)
+            src=_di_source(m["source"]) if m else ""
+            if m:text=" · ".join(x for x in (why,m["note"],m["printer"] and "프린터 "+m["printer"],src and "출처 "+src,self.mode==3 and "더블클릭하면 자세히") if x)
         _ui_clip(self.note,text)
     def copy(self):
         if not self.info:

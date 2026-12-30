@@ -192,8 +192,8 @@ def verify(r):
     hdr=app.printer.drawer.master.winfo_children()
     assert hdr[0].cget("text")=="COM 프린터" and hdr[1] is app.printer.drawer and r.cash_drawer_check is app.printer.drawer, hdr
     app.printer.drawer.invoke();assert r.open_cash_drawer.get();app.printer.drawer.invoke();assert not r.open_cash_drawer.get()
-    assert len(app.printer.speed_buttons)==10
-    for i in range(1,11):
+    assert len(app.printer.speed_buttons)==9          # v14: COM1..COM8 and 포트 지정 (it takes the COM9 cell too)
+    for i in range(1,9):
         port='COM'+str(i)
         r.open_cash_drawer.set(i==4)
         app.printer.speed_buttons[port].invoke()
@@ -202,6 +202,52 @@ def verify(r):
         assert pump(r,lambda:not r.is_testing,secs=1.5)
         assert r.selected_port.get()==port and len(sent)==i and sent[-1]==(port,(port,9600,i==4))
         assert ('실패' if i==6 else '성공') in r.result_text.get()
+    # v14: the 10th cell is '포트 지정' — any COM port and speed, or a printer driver
+    P=app.printer
+    assert "COM10" in r.port_buttons and not r.port_buttons["COM10"].winfo_ismapped() and P.custombtn.winfo_ismapped()
+    assert "COM9" in r.port_buttons and not r.port_buttons["COM9"].winfo_ismapped() and "COM9" not in P.speed_buttons
+    assert P.custombtn.cget("text")=="포트 지정\nCOM10",P.custombtn.cget("text")
+    # the cell is two columns wide (COM9 and COM10), with the speed box under the COM9 half
+    c8=r.port_buttons["COM8"]
+    assert P.custombtn.winfo_rootx()>c8.winfo_rootx()+c8.winfo_width() and P.custombtn.winfo_width()>c8.winfo_width()*1.8,(P.custombtn.winfo_width(),c8.winfo_width())
+    assert P.speedbox.winfo_rootx()<P.speed_buttons["지정"].winfo_rootx() and P.speed_buttons["지정"].cget("text")=="출력 테스트"
+    assert str(P.speedbox.cget("state"))=="readonly" and P.custom_baud.get()=="9600",(P.speedbox.cget("state"),P.custom_baud.get())
+    P.custom_baud.set("38400");P.custom_speed()
+    assert P.custom_target["baud"]=="38400" and P.custombtn.cget("text").endswith("COM10")
+    P.custom_baud.set("9600");P.custom_speed()
+    csent=[]
+    realcp=d['_cp_send'],d['_pi_drv_names']
+    d['_pi_drv_names']=lambda enum=None:["EPSON TM-m30","POS-80"]
+    d['_cp_send']=lambda t,payload:(csent.append((dict(t),payload)),"ok")[1]
+    P.speed_buttons["지정"].invoke()
+    assert pump(r,lambda:not r.is_testing and len(csent)==1,1.5) and csent[-1][0]["port"]=="COM10" and csent[-1][1]==("COM10",9600,False)
+    assert "COM10 · 9600 bps   전송 성공" in r.result_text.get(),r.result_text.get()
+    realac=d['_pi_active_coms'];d['_pi_active_coms']=lambda read=None:["COM3","COM12"]
+    P.custombtn.invoke();pump(r)
+    cw=P.customwin
+    cv=list(cw.ports.cget("values"))
+    assert cv[:4]==["── 연결된 COM 포트 ──","COM3","COM12","── 그 밖의 COM 포트 ──"] and "COM3" not in cv[4:] and len(cv)==2+1+29,cv
+    cw.port.set(cv[0]);cw.picked();assert cw.port.get()=="COM3"
+    d['_pi_active_coms']=realac
+    cw.port.set("COM15");cw.baud.set("115200");cw.ok();pump(r)
+    assert P.custombtn.cget("text").endswith("COM15") and P.custom_baud.get()=="115200" and str(P.speedbox.cget("state"))=="readonly"
+    P.speed_buttons["지정"].invoke()
+    assert pump(r,lambda:not r.is_testing and len(csent)==2,1.5) and csent[-1][1]==("COM15",115200,False)
+    P.custombtn.invoke();pump(r)
+    cw=P.customwin
+    assert list(cw.names.cget("values"))==["EPSON TM-m30","POS-80"]
+    cw.kind.set("drv");cw.changed();cw.name.set("POS-80")
+    cw.win.small=r.small;grab(cw.win,"custport")
+    cw.ok();pump(r)
+    assert P.custombtn.cget("text")=="포트 지정\nPOS-80" and str(P.speedbox.cget("state"))=="disabled",P.custombtn.cget("text")
+    grab(r,"printer_custom_driver")
+    P.speed_buttons["지정"].invoke()
+    assert pump(r,lambda:not r.is_testing and len(csent)==3,1.5) and csent[-1][0]["kind"]=="drv" and csent[-1][0]["name"]=="POS-80"
+    assert "드라이버: POS-80   전송 성공" in r.result_text.get()
+    d['_cp_send']=lambda t,payload:(_ for _ in ()).throw(OSError("fake"))
+    P.speed_buttons["지정"].invoke()
+    assert pump(r,lambda:not r.is_testing and "전송 실패" in r.result_text.get(),1.5)
+    d['_cp_send'],d['_pi_drv_names']=realcp
     print("PASS 10 quick buttons, repeated clicks, busy state, success and error, drawer flag")
     # v3: the Device Manager button goes through the ShellExecute replacement, not the old method.
     def find(w,text):
@@ -266,10 +312,10 @@ def verify(r):
     # v11: 로고테스트 next to 프린터 테스트 inside the printer tab (four top tabs as before).
     assert [b.cget("text") for b,_ in app.buttons]==["프린터","장비확인","디스크","임시파일 정리"]
     lg=app.logo
-    def heads(title):return [w.cget("text") for box in title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    def heads(title):return [w.cget("text") for box in title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
     assert heads(app.printer.title)==["프린터 테스트","로고테스트","프린터 세팅"]==heads(lg.title)==heads(app.pset.title)
     assert app.printer.page.winfo_ismapped() and not lg.page.winfo_ismapped()
-    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
     nav[1].event_generate("<Button-1>");pump(r)
     assert app.sub==1 and app.active==0 and lg.page.winfo_ismapped() and not app.printer.page.winfo_ismapped()
     assert str(lg.store.cget("state"))=="disabled" and str(lg.clearbtn.cget("state"))=="normal"
@@ -308,24 +354,37 @@ def verify(r):
     lg.print_nv()
     assert pump(r,lambda:lg.job is None and len(sentlg)==6,1.5) and sentlg[-1][4].startswith(bytes.fromhex("1b401d284c0600304530310101")) and sentlg[-1][5]
     lg.clear()
-    assert pump(r,lambda:lg.job is None and len(sentlg)==7,1.5) and sentlg[-1][4:]==("epson",True)
+    assert pump(r,lambda:lg.job is None and len(sentlg)==7,1.5) and sentlg[-1][4:]==("epson","dtr")
     assert "키 코드와 상관없이" in asked[-1][1]
+    assert lg.keybox.winfo_ismapped()
+    # v14: another key code, typed; a bad one is refused before anything is sent
+    lg.key.set("02");lg.save()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==8,1.5) and "키 코드 02" in asked[-1][1]
+    assert sentlg[-1][4][:9]==bytes.fromhex("1d284c040030423032") and sentlg[-1][4][17:19]==b"02",sentlg[-1][4][:20]
+    lg.print_nv()
+    assert pump(r,lambda:lg.job is None and len(sentlg)==9,1.5) and sentlg[-1][4].startswith(bytes.fromhex("1b401d284c0600304530320101"))
+    lg.key.set("1");lg.save();pump(r)
+    assert len(sentlg)==9 and "글자 두 개" in lg.status.cget("text")
+    lg.key.set("01")
     grab(r,"logo_eum30")
     lg.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);lg.device_changed();pump(r)
+    assert not lg.keybox.winfo_ismapped()
     d['_lg_send'],d['_lg_clear'],d['_ds_mb'].askyesno=real
     assert not r.is_testing
     app.select(1);app.select(0);pump(r)
     assert lg.page.winfo_ismapped()                 # the printer tab remembers 로고테스트
-    nav=[w for box in lg.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav=[w for box in lg.title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
     nav[0].event_generate("<Button-1>");pump(r)
     assert app.sub==0 and app.printer.page.winfo_ismapped() and not lg.page.winfo_ismapped()
     # v11: 프린터 세팅 — choose a model, every apply asks first and shows the bytes; the CPP3000 DIP rows go out together.
     ps=app.pset
-    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
+    nav=[w for box in app.printer.title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
     nav[2].event_generate("<Button-1>");pump(r)
     assert app.sub==2 and ps.page.winfo_ismapped() and not app.printer.page.winfo_ismapped()
     assert ps.key()=="TS" and ps.conn.baud.get()=="19200" and len(ps.buttons)==8
     grab(r,"pset_ts")
+    print("BAR ts",ps.bar.winfo_ismapped(),ps.rows.winfo_reqheight(),ps.canvas.winfo_height())
+    assert not ps.bar.winfo_ismapped()               # v14: the bar only shows when the rows do not fit
     sentps=[];asked=[]
     realps=d['_pi_send'],d['_ds_mb'].askyesno
     d['_pi_send']=lambda port,baud,payload,usb=None,pause=0.0,flow=False:(sentps.append((port,baud,payload,pause,flow)),"sent")[1]
@@ -339,26 +398,173 @@ def verify(r):
     ps.device.set(d['_PS_DEVICES']["CPP3000"]["name"]);ps.device_changed();pump(r)
     assert ps.conn.baud.get()=="19200"
     grab(r,"pset_cpp")
+    print("BAR cpp",ps.bar.winfo_ismapped(),ps.rows.winfo_reqheight(),ps.canvas.winfo_height())
+    assert ps.bar.winfo_ismapped()==(ps.rows.winfo_reqheight()>ps.canvas.winfo_height()+1)
     ps.vars["dipbaud"].set("115200");ps.vars["dip2"].set("사용 안 함")
     dipbtn=[b for b in ps.buttons if b.cget("text").startswith("딥스위치")][0];dipbtn.invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==2,1.5)
     dip=sentps[-1][2]
     assert dip[1]==bytes.fromhex("1f1b1fc015141312111077") and dip[2]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
     ps.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);ps.device_changed();pump(r)
-    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==5
+    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==10
     grab(r,"pset_spp")
     ps.vars["baud"].set("9600");ps.buttons[0].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==3,1.5)
     assert sentps[-1][2][1]==b"\x1d\x28\x45\x0a\x00\x03\x0821002222" and ps.conn.baud.get()=="9600",sentps[-1]
+    # v14: the printer list has two groups; choosing a heading moves to its first printer
+    vals=list(ps.devices.cget("values"))
+    assert vals[0]=="── 일반 프린터 ──" and vals[6]=="── 키오스크 프린터 ──" and vals[4]=="CPP3000" and vals[5]=="BST PR-200" and vals[8]=="T4 · T6 (SCP-380CII)" and vals[9]=="PS20 키오스크 (EPSON EU-m30)",vals
+    assert vals[2]=="세우 SLK-TS400B (블루투스)" and vals[3]=="세우 SLK-TS400W (Wi-Fi)",vals
+    # v14: TS400B — the TS settings plus 블루투스 설정 (read with a faked printer, each save asks first and sends ESC b t …)
+    assert not ps.netbtn.winfo_ismapped()
+    ps.device.set(vals[2]);ps.device_changed();pump(r)
+    assert ps.key()=="TS400B" and len(ps.buttons)==8 and ps.netbtn.winfo_ismapped() and "블루투스" in ps.netbtn.cget("text") and not ps.statbtn.winfo_ismapped()
+    realbt,realwf=d['_sw_bt_read'],d['_sw_wifi_read']
+    d['_sw_bt_read']=lambda port,baud,usb=None,ask=None:dict(name="SEWOO_BT",addr="00:11:22:33:44:55",disc="on",ble="SW_BLE",disc_on=False)
+    ps.netbtn.invoke();pump(r)
+    nw=ps.netwin
+    nw.bt_read();assert pump(r,lambda:ps.job is None and nw.vars["name"].get()=="SEWOO_BT",1.5)
+    assert "00:11:22:33:44:55" in nw.addr.cget("text") and nw.vars["disc"].get()=="끄기" and nw.vars["ble"].get()=="SW_BLE"
+    nw.vars["name"].set("가게1");nw.bt_name();pump(r);assert "영문" in nw.msg.cget("text")
+    n0=len(sentps)
+    nw.vars["name"].set("POS-01");nw.bt_name()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+1,1.5) and sentps[-1][2]==bytes.fromhex("1b62740781")+b"POS-01",sentps[-1]
+    nw.vars["pair"].set("핀코드");nw.bt_pair()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+2,1.5) and sentps[-1][2]==bytes.fromhex("1b6274029a50")
+    nw.vars["pin"].set("1234");nw.bt_pin()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+3,1.5) and sentps[-1][2]==bytes.fromhex("1b62740590")+b"1234"
+    nw.win.small=r.small;grab(nw.win,"pset_bt")
+    nw.close();pump(r)
+    # v14: TS400W — read the Wi-Fi block, change SSID / password / fixed IP, the block goes back with only those changed
+    ps.device.set(vals[3]);ps.device_changed();pump(r)
+    assert ps.key()=="TS400W" and "Wi-Fi" in ps.netbtn.cget("text")
+    blk=bytearray(b" "*1013);blk[2:14]=b"0011223344AA";blk[0x0E:0x17]=b"SW_1234\r\n";blk[0x30]=0x31;blk[0x31:0x51]=b"C0A86401FFFFFF00C0A8640108080808"
+    blk[0x51]=0x32;blk[0x52:0x54]=b"01";blk[0x54]=0x30;blk[0xC1:0x101]=bytes(64);blk[0x101:0x105]=b"238C";blk=bytes(blk)
+    d['_sw_wifi_read']=lambda port,baud,usb=None,ask=None:(3,blk)
+    wrote=[]
+    realww=d['_sw_wifi_write'];d['_sw_wifi_write']=lambda port,baud,block,usb=None:(wrote.append(block),True)[1]
+    ps.netbtn.invoke();pump(r)
+    nw=ps.netwin
+    nw.wifi_save();pump(r);assert "먼저" in nw.msg.cget("text") and not wrote
+    nw.wifi_read();assert pump(r,lambda:ps.job is None and nw.block is not None,1.5)
+    assert nw.vars["ssid"].get()=="SW_1234" and nw.vars["ip"].get()=="192.168.100.1" and "SoftAP" in nw.vars["mode"].get() and "INC" in nw.info.cget("text")
+    nw.vars["ssid"].set("StoreAP");nw.vars["mode"].set(d['_SW_MODES']["1"]);nw.vars["enc"].set(d['_SW_ENCS']["3"]);nw.vars["key"].set("secret123")
+    nw.vars["dhcp"].set("직접 입력");nw.vars["ip"].set("192.168.0.50");nw.vars["gateway"].set("192.168.0.1")
+    nw.wifi_save()
+    assert pump(r,lambda:ps.job is None and len(wrote)==1,1.5)
+    w0=wrote[0]
+    assert w0[0x0E:0x17]==b"StoreAP\r\n" and w0[0x51:0x52]==b"1" and w0[0x54:0x55]==b"3" and w0[0xBF:0xC1]==b"52" and w0[0x31:0x39]==b"C0A80032",w0[:0x60]
+    assert "확인창" not in nw.msg.cget("text") and "20초" in nw.msg.cget("text")
+    # "이 IP로 연결": the port becomes the IP that was read / typed, and the list keeps it
+    assert str(nw.ipbtn.cget("state"))=="normal"
+    nw.vars["ip"].set("300.1.1.1");nw.wifi_connect();pump(r);assert "확인해" in nw.msg.cget("text") and ps.conn.port.get()=="COM1"
+    nw.vars["ip"].set("192.168.0.50")
+    nw.wifi_connect();pump(r)
+    assert ps.conn.port.get()=="IP: 192.168.0.50:9100" and "IP: 192.168.0.50:9100" in list(ps.conn.ports.cget("values")),ps.conn.port.get()
+    assert "바꿨습니다" in nw.msg.cget("text") and "IP: 192.168.0.50:9100" in nw.head.cget("text")
+    nw.win.small=r.small;grab(nw.win,"pset_wifi")
+    nw.close();pump(r)
+    d['_sw_bt_read'],d['_sw_wifi_read'],d['_sw_wifi_write']=realbt,realwf,realww
+    r.found_printers=[];ps.conn.refresh();ps.conn.port.set("COM1");ps.conn.changed()
+    # v14: BST PR-200 — read the 11 values, then everything goes out in one frame (1F 1B 11 12 14 02 …)
+    ps.device.set(vals[5]);ps.device_changed();pump(r)
+    assert ps.key()=="PR-200" and ps.conn.baud.get()=="9600" and ps.netbtn.winfo_ismapped() and "Wi-Fi" in ps.netbtn.cget("text")
+    texts=[b.cget("text") for b in ps.buttons]
+    assert texts==["현재 설정 읽기","설정 한 번에 저장","설정 초기화 (공장 값)"],texts
+    realpr=d['_ps_pr_read'];d['_ps_pr_read']=lambda port,baud,usb=None:bytes([6,1,7,1,2,3,1,0,1,2,4])
+    ps.buttons[0].invoke()
+    assert pump(r,lambda:ps.job is None and ps.pr_count==11,1.5),ps.status.cget("text")
+    assert ps.vars["baud"].get()=="115200" and ps.vars["melody"].get()=="멜로디 B" and ps.vars["margin"].get()=="20mm"
+    ps.vars["density"].set("8단계");n0=len(sentps)
+    ps.buttons[1].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+1,1.5)
+    assert sentps[-1][2]==bytes.fromhex("1f1b11121402 0801070102030100010204") and ps.conn.baud.get()=="115200",sentps[-1]
+    grab(r,"pset_pr200")
+    ps.buttons[2].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+2,1.5) and sentps[-1][2]==bytes.fromhex("1f1b11121402 0600030000020000000001")
+    assert ps.conn.baud.get()=="9600" and "초기화" in asked[-1][0]
+    d['_ps_pr_read']=realpr
+    # v14: PR-200 블루투스·Wi-Fi option (PrinterTest V5.2C commands, send only)
+    ps.netbtn.invoke();pump(r)
+    nw=ps.netwin
+    assert nw.vars["name"].get()=="Printer001" and nw.vars["enc"].get()=="WPA2_AES_PSK" and "보내기만" in nw.head.cget("text")
+    n0=len(sentps)
+    nw.vars["name"].set("");nw.pr_bt();pump(r);assert "하나는" in nw.msg.cget("text") and len(sentps)==n0
+    nw.vars["name"].set("POS-PR200");nw.vars["pin"].set("1234");nw.pr_bt()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+1,1.5)
+    assert sentps[-1][2]==b"\x1f\x1b\x1fbts\r\nAT+NAMEPOS-PR200\r\nAT+PIN1234\r\n\r\n\x00\x00",sentps[-1]
+    nw.pr_wifi();pump(r);assert "SSID" in nw.msg.cget("text") and len(sentps)==n0+1
+    nw.vars["ssid"].set("StoreAP");nw.vars["key"].set("secret123");nw.pr_wifi()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+2,1.5) and sentps[-1][2]==b"\x1f\x1b\x1f\xb3\x06StoreAP\x00secret123\x00"
+    nw.vars["ip"].set("192.168.0.60");nw.pr_ip1("ip")
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+3,1.5) and sentps[-1][2]==bytes.fromhex("1f1b1f22c0a8003c")
+    nw.vars["gateway"].set("192.168.0.1");nw.pr_all()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+4,1.5)
+    assert sentps[-1][2]==bytes.fromhex("1f1b1fb4c0a8003cffffff00c0a8000106")+b"StoreAP\x00secret123\x00",sentps[-1]
+    nw.win.small=r.small;grab(nw.win,"pset_pr200net")
+    nw.close();pump(r)
+    # v14: "USB로 바로인식" — a USB printer (or COM port) that appears is picked at once, in 프린터 세팅 and 로고테스트
+    realul,realac=d['_pi_usb_list'],d['_pi_active_coms']
+    plug=[];coms=["COM1"]
+    d['_pi_usb_list']=lambda:list(plug);d['_pi_active_coms']=lambda read=None:list(coms)
+    for c in (ps.conn,lg.conn):c.poll(again=False);c.port.set("COM1")
+    plug.append(("TS400W (0525:A700)","\\\\?\\usb#vid_0525&pid_a700#x#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
+    for c in (ps.conn,lg.conn):c.poll(again=False)
+    assert ps.conn.port.get()=="USB: TS400W (0525:A700)" and lg.conn.port.get()=="USB: TS400W (0525:A700)",(ps.conn.port.get(),lg.conn.port.get())
+    assert "새로 연결된" in ps.status.cget("text") and str(ps.conn.bauds.cget("state"))=="disabled"
+    del plug[:];coms.append("COM7")
+    ps.conn.poll(again=False)
+    assert ps.conn.port.get()=="COM7" and "COM7" in ps.status.cget("text"),ps.conn.port.get()
+    # choosing a Wi-Fi model with one USB printer plugged in picks it
+    plug.append(("PR-200 (1FC9:2016)","\\\\?\\usb#vid_1fc9&pid_2016#y#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
+    ps.conn.poll(again=False);ps.conn.port.set("COM1");ps.conn.changed()
+    ps.device.set(vals[2]);ps.device_changed();pump(r)
+    assert ps.conn.port.get()=="USB: PR-200 (1FC9:2016)" and "USB로 연결된" in ps.status.cget("text")
+    del plug[:];del coms[1:]
+    for c in (ps.conn,lg.conn):c.poll(again=False);c.port.set("COM1");c.changed()
+    d['_pi_usb_list'],d['_pi_active_coms']=realul,realac
+    for c in (ps.conn,lg.conn):c.seen=None;c.poll(again=False)
+    ps.device.set(vals[5]);ps.device_changed();pump(r)
+    del sentps[3:]
+    ps.device.set(vals[6]);ps.device_changed();pump(r)
+    assert not ps.netbtn.winfo_ismapped()
+    assert ps.device.get()==d['_PS_DEVICES']["SPP-300"]["name"] and ps.key()=="SPP-300"
+    lgv=list(lg.devices.cget("values"))
+    assert lgv==vals,lgv
     # v13: EPSON EU-m30 settings (GS ( E fn 1 / fn 5 / fn 2), DTR/DSR; the width warning is in the confirm box
     ps.device.set(d['_PS_DEVICES']["EU-m30"]["name"]);ps.device_changed();pump(r)
-    assert len(ps.buttons)==6 and ps.conn.baud.get()=="115200"
+    assert len(ps.buttons)==9 and ps.conn.baud.get()=="115200"
+    assert ps.statbtn.winfo_ismapped() and "DTR/DSR" in ps.flowlabel.cget("text")
+    # v14: status (DLE EOT 2 / 4) — cover open, paper near end
+    realst=d['_ps_ep_status']
+    d['_ps_ep_status']=lambda port,baud,usb=None,flow=False:(b"\x16",b"\x1e")
+    ps.statbtn.invoke()
+    assert pump(r,lambda:ps.job is None and "EU-m30 상태" in ps.status.cget("text"),1.5),ps.status.cget("text")
+    assert "커버 열림" in ps.status.cget("text") and "용지 부족" in ps.status.cget("text")
+    d['_ps_ep_status']=lambda port,baud,usb=None,flow=False:(b"",b"")
+    ps.statbtn.invoke()
+    assert pump(r,lambda:ps.job is None and "답하지" in ps.status.cget("text"),1.5)
+    d['_ps_ep_status']=realst
     grab(r,"pset_eum30")
     ps.vars["density"].set("120%");ps.buttons[1].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==4,1.5)
-    assert sentps[-1][2][1]==bytes.fromhex("1d2845040005050400") and sentps[-1][3:]==(0.5,True),sentps[-1]
+    assert sentps[-1][2][1]==bytes.fromhex("1d2845040005050400") and sentps[-1][3:]==(0.5,"dtr"),sentps[-1]
     ps.vars["width"].set("58mm");ps.buttons[3].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==5,1.5) and "용지 가이드" in asked[-1][1]
+    # v14: handshake → XON/XOFF; the program follows it for COM
+    ps.vars["handshake"].set("XON/XOFF");ps.buttons[5].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==6,1.5)
+    assert sentps[-1][2][1]==bytes.fromhex("1d28450300 0b 03 31") and sentps[-1][4]=="dtr",sentps[-1]
+    assert d['_PS_EP_FLOW'][0]=="xon" and "XON/XOFF" in ps.flowlabel.cget("text")
+    ps.vars["handshake"].set("DTR/DSR (기본)");ps.buttons[5].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==7,1.5) and sentps[-1][4]=="xon" and d['_PS_EP_FLOW'][0]=="dtr"
+    del sentps[5:]
+    lg.key.set("05")
+    ps.vars["toplogo"].set("켜기 · 가운데");ps.buttons[6].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==6,1.5) and "키 코드 05" in asked[-1][1]
+    assert sentps[-1][2]==bytes.fromhex("1b401c284506003e0230353100"),sentps[-1]
+    lg.key.set("01")
+    del sentps[5:]
     ps.vars["baud"].set("9600");ps.buttons[0].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==6,1.5)
     assert sentps[-1][2][1]==bytes.fromhex("1d284506000b01")+b"9600" and ps.conn.baud.get()=="9600",sentps[-1]
@@ -378,12 +584,67 @@ def verify(r):
     assert "드라이버: CPP3000 Printer" in asked[-1][1],asked[-1]
     assert pump(r,lambda:ps.job is None and len(sentps)==4,1.5)
     assert sentps[-1][0]=="드라이버: CPP3000 Printer" and ps.conn.usb["드라이버: CPP3000 Printer"]=="CPP3000 Printer",sentps[-1]
+    # v14: CPP3000 USB mode through the driver — ESC @ first like the Gprinter tool, and the confirm box says to power-cycle
+    ps.vars["usbmode"].set("가상 COM (VCOM)")
+    ub=[b for b in ps.buttons if b.cget("text")=="적용"][-1];ub.invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==5,1.5),len(sentps)
+    assert sentps[-1][2]==[b"\x1b\x40",bytes.fromhex("1f1b1fa316171819181767")] and "전원을 껐다 켜야" in asked[-1][1],(sentps[-1],asked[-1][1])
+    del sentps[4:]
     grab(r,"pset_driver")
     d['_pi_drv_enum']=realenum;ps.conn.port.set("COM1");ps.conn.refresh()
     d['_pi_send'],d['_ds_mb'].askyesno=realps
     assert not r.is_testing
     nav=[w for box in ps.title.winfo_children() if isinstance(box,tk.Frame) for w in box.winfo_children() if isinstance(w,tk.Label)]
     nav[0].event_generate("<Button-1>");pump(r)
+    # v14: IP 프린터 찾기 — scans this PC's /24 on 9100 (faked here), lists what answered, fills the IP field;
+    # the found printers and the typed IP show up as 'IP: a.b.c.d:9100' in the 로고테스트·프린터 세팅 port lists.
+    realns=d['_ns_scan'],d['_ni_ip_list']
+    d['_ni_ip_list']=lambda:[("이더넷","192.168.0.25","192.168.0.1")]
+    d['_ns_scan']=lambda pres,own=(),stop=None,progress=None,**k:(progress and progress(254,254),[("192.168.0.50",9100),("192.168.0.77",15000)])[1]
+    nav[0].event_generate("<Button-1>");pump(r)
+    pr=app.printer
+    pr.scanbtn.invoke()
+    sw=pr.scanwin
+    assert pump(r,lambda:sw.list.size()==2,2.0),sw.list.size()
+    assert "192.168.0.1~254" in sw.head.cget("text") and "2대" in sw.head.cget("text"),sw.head.cget("text")
+    sw.win.small=r.small;grab(sw.win,"ipscan")
+    sw.list.selection_clear(0,"end");sw.list.selection_set(1);sw.use();pump(r)
+    assert r.ip_address.get()=="192.168.0.77" and r.ip_port.get()==d['_UI_CUSTOM'] and pr.custom.get()=="15000" and not sw.win.winfo_exists()
+    ps.conn.refresh()
+    vals=list(ps.conn.ports.cget("values"))
+    assert "IP: 192.168.0.77:15000" in vals and "IP: 192.168.0.50:9100" in vals,vals
+    ps.conn.port.set("IP: 192.168.0.50:9100");ps.conn.changed()
+    assert str(ps.conn.bauds.cget("state"))=="disabled"
+    ps.conn.port.set("COM1");ps.conn.changed()
+    # v14: the port list shows the COM ports this PC has now, then USB printers, drivers and IP printers, under headings
+    realac,realenum=d['_pi_active_coms'],d['_pi_drv_enum']
+    d['_pi_active_coms']=lambda read=None:["COM1","COM3","COM12"]
+    d['_pi_drv_enum']=lambda:["CPP3000 Printer","Microsoft Print to PDF"]
+    ps.conn.refresh()
+    vals=list(ps.conn.ports.cget("values"))
+    assert vals[:4]==["── COM 포트 ──","COM1","COM3","COM12"] and "COM2" not in vals,vals
+    assert vals.index("── 프린터 드라이버 ──")<vals.index("드라이버: CPP3000 Printer")<vals.index("── IP 프린터 ──")<vals.index("IP: 192.168.0.77:15000"),vals
+    assert "── USB 프린터 ──" not in vals                  # an empty group has no heading
+    ps.conn.port.set("── IP 프린터 ──");ps.conn.picked()
+    assert ps.conn.port.get()==vals[vals.index("── IP 프린터 ──")+1] and str(ps.conn.bauds.cget("state"))=="disabled"
+    ps.conn.port.set("── COM 포트 ──");ps.conn.picked()
+    assert ps.conn.port.get()=="COM1" and str(ps.conn.bauds.cget("state"))=="readonly"
+    ps.conn.port.set("COM12");ps.conn.picked();assert ps.conn.port.get()=="COM12"
+    ps.conn.port.set("COM5");ps.conn.refresh();assert ps.conn.port.get()=="COM1"      # a COM port that went away
+    pnav=[w for box in pr.title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
+    pnav[2].event_generate("<Button-1>");pump(r)
+    assert ps.page.winfo_ismapped()
+    r.tk.call("ttk::combobox::Post",str(ps.conn.ports));pump(r,secs=.2)
+    grab(r,"pset_ports")
+    r.tk.call("ttk::combobox::Unpost",str(ps.conn.ports));pump(r)
+    pnav=[w for box in ps.title.winfo_children() if isinstance(box,tk.Frame) and box is not lg.keybox for w in box.winfo_children() if isinstance(w,tk.Label)]
+    pnav[0].event_generate("<Button-1>");pump(r)
+    assert pr.page.winfo_ismapped()
+    lg.conn.refresh()
+    assert list(lg.conn.ports.cget("values"))==list(ps.conn.ports.cget("values"))
+    d['_pi_active_coms'],d['_pi_drv_enum']=realac,realenum
+    ps.conn.refresh();ps.conn.port.set("COM1");ps.conn.changed()
+    d['_ns_scan'],d['_ni_ip_list']=realns
     print("PASS logo: inside the printer tab next to 프린터 테스트, preview, save/clear ask first, FS q, NV print, print once, clear")
     app.select(1)
     dv=app.touch
@@ -405,6 +666,18 @@ def verify(r):
     dv.setmode(3);pump(r)
     assert len(dv.tables[3][1].get_children())==len(d['_DI_MODELS'])
     grab(r,'devicelist')
+    # v14: double-click a 장비 목록 row for its whole entry; 출처 leaves out the parts quoting the user ('사용자 말')
+    ct=dv.tables[3][1]
+    pick=next((i for i,m in enumerate(d['_DI_MODELS']) if "사용자 말" in m["source"]),0)
+    ct.selection_set(str(pick));ct.focus(str(pick));pump(r)
+    assert "사용자 말" not in dv.note._whole and "더블클릭하면 자세히" in dv.note._whole,dv.note._whole
+    assert ct.bind("<Double-1>") and ct.bind("<Return>")
+    mw=dv.model_detail();pump(r)
+    txt=[w for w in mw.winfo_children() if isinstance(w,tk.Text)][0].get("1.0","end")
+    m=d['_DI_MODELS'][pick]
+    assert txt.startswith(m["maker"]+" "+m["name"]) and "사용자 말" not in txt and "판정: " in txt,txt
+    mw.small=r.small;grab(mw,'devicedetail')
+    mw.destroy();pump(r)
     # v10: USB 체크 sub-tab
     dv.setmode(4);pump(r)
     ut=dv.usbtree
@@ -468,14 +741,14 @@ def verify(r):
     assert pump(r,lambda:dv.work is None and dv.info is DEV_INFO,secs=2)
     print("PASS device tab: measured J100 unit confirmed")
     # v7: versions in the header and the device tab footer; new equipment data from GitHub applies right away.
-    assert app.version.cget("text")=="v13"
+    assert app.version.cget("text")=="v14"
     assert not app.updater.auto
     foot=dv.datainfo._whole
     base=d['_DI_DATA_VERSION']
     app.updater.checked=""
     dv.show_versions()
     right=dv.verinfo.cget("text")
-    assert right=="프로그램 v13 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
+    assert right=="프로그램 v14 · 장비 데이터 v%d · 갱신 기록 없음"%base, right
     assert "켤 때마다 자동으로 확인합니다" in dv.datainfo._whole and "데이터 프로그램 내장" in dv.datainfo._whole, dv.datainfo._whole
     assert str(dv.upbtn["state"])=="normal"
     import json as _j
@@ -502,7 +775,7 @@ def verify(r):
     app.updater.notify()
     assert dv.datainfo._whole.startswith("09:05 확인: 프로그램 최신, 데이터 최신"), dv.datainfo._whole
     # v9: versions and the last update time bottom right, inside the window.
-    assert dv.verinfo.cget("text")=="프로그램 v13 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
+    assert dv.verinfo.cget("text")=="프로그램 v14 · 장비 데이터 v%d · 갱신 2026-12-21 09:05"%base, dv.verinfo.cget("text")
     pump(r,secs=.05)
     page=dv.verinfo.winfo_toplevel()
     assert dv.verinfo.winfo_rootx()+dv.verinfo.winfo_width()<=page.winfo_rootx()+page.winfo_width()

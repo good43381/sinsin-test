@@ -39,15 +39,48 @@ class _UIPrinter(_UIQuickPrint):
         grid=_ui_frame(serial)
         grid.grid(row=2,column=0,sticky="nsew",pady=2)
         for i in range(5):grid.columnconfigure(i,weight=1,uniform="ports")
+        # v14: Tk's grid widens the two columns under the two-column 포트 지정 cell; equal minimums keep all five equal
+        grid.bind("<Configure>",lambda e:[grid.columnconfigure(i,minsize=max(1,e.width//5)) for i in range(5)])
         for i in range(2):grid.rowconfigure(i,weight=1,uniform="lines")
         self.buttons={}
         self.edges={}
         self.speed_buttons={}
         self.fastjob=None
+        self.custom_target=dict(kind="com",port="COM10",baud="9600",name="")
         for i in range(10):
             port=f"COM{i+1}"
+            if i==8:
+                # v14 (user's request "포트지정버튼을 com9번까지 자리를늘려주고"): 포트 지정 takes the COM9 cell too.
+                # A hidden COM9 button stays in port_buttons for the program behind (전체 테스트 still sends to COM9).
+                continue
             cell=_ui_frame(grid,_UI_WHITE)
-            cell.grid(row=i//5,column=i%5,sticky="nsew",padx=2,pady=1 if _UI_SHORT else 3)
+            if i==9:cell.grid(row=1,column=3,columnspan=2,sticky="nsew",padx=2,pady=1 if _UI_SHORT else 3)
+            else:cell.grid(row=i//5,column=i%5,sticky="nsew",padx=2,pady=1 if _UI_SHORT else 3)
+            if i==9:
+                # v14 (user's request): this cell picks any COM port and speed, or a printer driver.
+                # The program behind still colours a COM10 button, so a hidden one stays in port_buttons.
+                for hid in ("COM9",port):
+                    self.buttons[hid]=_ds_tk.Radiobutton(cell,indicatoron=False,variable=root.selected_port,value=hid,text=hid)
+                    self.edges[hid]=_ui_frame(cell,_UI_WHITE)
+                # v14 (user's request "com9번자리밑에 9600에 속도지정할수있는걸로"): under the COM9 half a speed box,
+                # under the COM10 half '출력 테스트'
+                low=_ui_frame(cell,_UI_WHITE);low.pack(side="bottom",fill="x",padx=2,pady=(1,0))
+                low.columnconfigure(0,weight=1,uniform="low");low.columnconfigure(1,weight=1,uniform="low")
+                self.custom_baud=_ds_tk.StringVar(value=self.custom_target["baud"])
+                self.speedbox=_ds_ttk.Combobox(low,values=_CP_BAUDS,textvariable=self.custom_baud,state="readonly",
+                    font=_ui_font(12,True),style="SSSmall.TCombobox",width=1,justify="center")
+                self.speedbox.grid(row=0,column=0,sticky="nsew",padx=(0,3))
+                self.speedbox.bind("<<ComboboxSelected>>",lambda e:self.custom_speed())
+                send=_ui_button(low,"출력 테스트",self.test_custom,"soft",12,padx=1,pady=0 if _UI_SHORT else 2,width=1)
+                send.configure(bg="#E4F2EF",fg=_DS_ACC,activebackground="#CBE6E0")
+                send.grid(row=0,column=1,sticky="nsew",padx=(3,0))
+                self.speed_buttons["지정"]=send
+                pick=_ui_frame(cell,"#C9D6DE");pick.pack(fill="both",expand=True)
+                self.custombtn=_ds_tk.Button(pick,text="포트 지정\n"+_cp_label(self.custom_target),command=self.pick_custom,font=_ui_font(11,True),width=1,
+                    bg="#F4EEDD",fg="#6B4E00",activebackground="#EADFC2",bd=0,highlightthickness=0,relief="flat",cursor="hand2",
+                    pady=0,padx=0)
+                self.custombtn.pack(fill="both",expand=True,padx=2,pady=2)
+                continue
             quick=_ui_button(cell,"9600",lambda port=port:self.test_9600(port),"soft",12,
                              padx=1,pady=0 if _UI_SHORT else 2,width=1)
             quick.configure(bg="#E4F2EF",fg=_DS_ACC,activebackground="#CBE6E0")
@@ -76,6 +109,9 @@ class _UIPrinter(_UIQuickPrint):
         ip.columnconfigure(0,weight=1)
         ip.rowconfigure(2,weight=1)
         _ui_label(ip,"IP 프린터",17,True).grid(row=0,column=0,sticky="w",pady=(2,0))
+        # v14 (user's request): look for printers on this PC's network (port 9100) and fill the IP field
+        self.scanbtn=_ui_button(ip,"IP 프린터 찾기",self.ip_scan,"soft",12,padx=6,pady=1)
+        self.scanbtn.grid(row=0,column=0,sticky="e",pady=(2,0))
         _ui_label(ip,"예시  192.168.0.100   ·   기본 포트 9100",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",pady=(5,8 if not _UI_SHORT else 4))
         entries=_ui_frame(ip)
         entries.grid(row=2,column=0,sticky="ew")
@@ -88,6 +124,7 @@ class _UIPrinter(_UIQuickPrint):
         self.port.grid(row=1,column=1,sticky="ew")
         # v9: any other port, typed by hand under the list (1-65535).
         self.custom=_ds_tk.StringVar(value="")
+        root.ip_custom=self.custom              # v14: the typed port, read by the IP entries of the other printer pages
         digits=(self.page.register(lambda v:bool(_tp_re.fullmatch(r"[0-9]{0,5}",v))),"%P")
         _ui_label(entries,"직접 입력",13,True,_DS_NOTE).grid(row=2,column=0,sticky="e",padx=(0,7),pady=(5,0))
         self.portentry=_ds_ttk.Entry(entries,textvariable=self.custom,width=8,font=_ui_font(15),style="SS.TEntry",
@@ -137,6 +174,54 @@ class _UIPrinter(_UIQuickPrint):
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=max(150,e.width-5)))
         _ui_label(page,"전송 결과와 실제 출력이 다를 수 있습니다. 영수증에서 출력 상태를 확인해 주세요.",
                   13,False,_DS_NOTE).grid(row=3,column=0,sticky="w",pady=(7,0))
+    def pick_custom(self):
+        if self.root.is_testing or self.fastjob:return
+        def done(t):
+            self.custom_target=t
+            self.custom_baud.set(t["baud"])
+            self.custombtn.configure(text="포트 지정\n"+_cp_label(t))
+            self.speedbox.configure(state="readonly" if t["kind"]=="com" else "disabled")
+            self.root.status_text.set("지정 포트: %s. '출력 테스트'를 누르면 테스트 영수증 1장을 보냅니다."%_cp_where(t))
+        self.customwin=_CPDialog(self.root,self.custom_target,done)
+    def custom_speed(self):
+        """The speed box under the COM9 half: the COM speed of 포트 지정 (drivers have none)."""
+        self.custom_target=dict(self.custom_target,baud=self.custom_baud.get())
+        self.custombtn.configure(text="포트 지정\n"+_cp_label(self.custom_target))
+        self.speedbox.selection_clear()
+    def test_custom(self):
+        r=self.root
+        if r.is_testing or self.fastjob:return
+        t=dict(self.custom_target)
+        drawer=bool(r.open_cash_drawer.get())
+        baud=int(t["baud"]) if t["kind"]=="com" else 9600
+        try:
+            try:payload=r.make_payload(t["port"] if t["kind"]=="com" else "COM10",baud,drawer)
+            except Exception:payload=r.make_payload("COM10",baud,drawer)
+        except Exception as ex:
+            r.status_text.set("테스트 영수증을 준비하지 못했습니다.");r.result_text.set(str(ex));return
+        where=_cp_where(t)
+        r.is_testing=True
+        self.quick_controls(True)
+        for b in (self.test,self.all,self.iptest,self.drawer,self.custombtn):b.configure(state="disabled")
+        self.speed_buttons["지정"].configure(text="전송 중")
+        r.status_text.set(where+"  로 테스트 영수증 1장을 전송합니다.")
+        r.result_text.set(where+"   전송 중…")
+        self.fastjob=_DSWork(lambda stop:_cp_send(t,payload))
+        def done():
+            if not self.fastjob.done.is_set():
+                r.after(50,done);return
+            job,self.fastjob=self.fastjob,None
+            r.is_testing=False
+            self.quick_controls(False)
+            for b in (self.test,self.all,self.iptest,self.drawer,self.custombtn):b.configure(state="normal")
+            self.speed_buttons["지정"].configure(text="출력 테스트")
+            if job.error:
+                r.status_text.set("포트·드라이버와 다른 프로그램의 사용 여부를 확인해 주세요.")
+                r.result_text.set(where+"   전송 실패\n"+job.error)
+            else:
+                r.status_text.set("프린터에서 영수증이 정상적으로 나왔는지 확인해 주세요.")
+                r.result_text.set(where+"   전송 성공"+("   ·   금전함 신호 포함" if drawer else ""))
+        r.after(50,done)
     def port_pick(self,e=None):
         if self.root.ip_port.get()==_UI_CUSTOM:self.portentry.focus_set()
         else:self.custom.set("")
@@ -153,6 +238,18 @@ class _UIPrinter(_UIQuickPrint):
         r.ip_port.set(str(port))
         try:self.normal_print(r.start_ip_test)
         finally:r.ip_port.set(_UI_CUSTOM)
+    def ip_scan(self):
+        r=self.root
+        old=getattr(self,"scanwin",None)
+        try:
+            if old and old.win.winfo_exists():old.win.lift();return
+        except Exception:pass
+        def pick(ip,port):
+            r.ip_address.set(ip)
+            if str(port) in ("9100","5000"):r.ip_port.set(str(port));self.custom.set("")
+            else:r.ip_port.set(_UI_CUSTOM);self.custom.set(str(port))
+            r.status_text.set("%s:%d 을(를) 골랐습니다. 'IP 출력 테스트'로 확인하거나 로고테스트·프린터 세팅의 포트 목록에서 고를 수 있습니다."%(ip,port))
+        self.scanwin=_NSDialog(r,pick)
     def net_refresh(self):
         try:ips=_ni_ip_list()
         except Exception:ips=[]

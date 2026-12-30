@@ -135,6 +135,10 @@ def _lg_nv_print():
     return b"\x1b\x40"+b"\x1c\x70\x01\x00"+b"\n"+_lg_tail("NV LOGO 1 (FS p 1)")
 
 _LG_DEL_GRAPHICS=b"\x1d\x28\x4c\x05\x00\x30\x41\x43\x4c\x52"   # GS ( L fn 65: delete all NV graphics ('C','L','R')
+def _lg_keycode(text):
+    text=str(text).strip()
+    if len(text)!=2 or not all(32<=ord(c)<=126 for c in text):return None
+    return text.encode("ascii")
 _LG_EP_KEY=b"01"                 # EU-m30 key code (kc1 kc2 = '0' '1'); a POS program prints it with GS ( L fn 69 "01"
 def _lg_ep_define(bits,W,H,key=_LG_EP_KEY):
     """EU-m30: delete this key code, then GS ( L fn 67 one-colour raster (rows top to bottom, MSB on the left)."""
@@ -263,7 +267,7 @@ def _lg_ask(dev):
 def _lg_find_baud(port,stop=None):
     """Try the usual speeds; the first that answers DLE EOT 1 correctly wins.
     A port that cannot be opened at all (busy, missing) stops the search with that error."""
-    if _pi_is_usb(port):raise ValueError("USB·프린터 드라이버 연결은 속도를 찾을 필요가 없습니다.")
+    if _pi_is_usb(port):raise ValueError("USB·프린터 드라이버·IP 연결은 속도를 찾을 필요가 없습니다.")
     for baud in _LG_FIND:
         if stop is not None and stop.is_set():return None
         with _lg_open(port,baud) as dev:
@@ -322,10 +326,13 @@ class _UILogo:
         self.title=title
         # v11 (user's request): the printer model comes first; each sent tool stores the logo with FS q.
         self.device=_ds_tk.StringVar(value=_PS_DEVICES["SPP-300"]["name"])
-        self.devices=_ui_combo(title,_ps_names(),textvariable=self.device,width=25)
-        self.devices.pack(side="right",pady=(4,0))
-        self.devices.bind("<<ComboboxSelected>>",lambda e:self.device_changed())
-        _ui_label(title,"프린터",13,True).pack(side="right",padx=(0,6),pady=(4,0))
+        # v14 (user's choice from the EU-m30 utility guide): the NV graphics key code, two characters (32..126), default 01
+        self.key=_ds_tk.StringVar(value=_LG_EP_KEY.decode("ascii"))
+        self.keybox=_ui_frame(title)
+        self.keys=_ui_combo(self.keybox,["%02d"%n for n in range(1,11)],textvariable=self.key,width=4)
+        self.keys.configure(state="normal")
+        self.keys.pack(side="right")
+        _ui_label(self.keybox,"키 코드",13,True).pack(side="right",padx=(0,6))
         page.rowconfigure(1,weight=1)
         body=_ui_frame(page)
         body.grid(row=1,column=0,sticky="nsew")
@@ -337,11 +344,18 @@ class _UILogo:
         left.grid(row=0,column=0,sticky="nsew",padx=(0,gutter//2))
         left.columnconfigure(1,weight=1)
         r=0
+        # v14 (user's request "로고테스트도 프린터세팅처럼 그림파일열기위에 프린터선택창이 오도록해줘")
+        _ui_label(left,"프린터",13,True).grid(row=r,column=0,sticky="w",padx=(0,8),pady=(0,2 if _UI_SHORT else 4))
+        self.devices=_ui_combo(left,_ps_menu(),textvariable=self.device,width=16)
+        self.devices.grid(row=r,column=1,sticky="ew",pady=(0,2 if _UI_SHORT else 4))
+        self.last_device=self.device.get()
+        self.devices.bind("<<ComboboxSelected>>",lambda e:self.device_changed())
+        r+=1
         self.open=_ui_button(left,"그림 파일 열기",self.pick,"navy",13,padx=8,pady=3)
         self.open.grid(row=r,column=0,columnspan=2,sticky="ew")
         r+=1
         self.fileinfo=_ui_label(left,"PNG · JPG · BMP · GIF",12,False,_DS_NOTE)
-        self.fileinfo.grid(row=r,column=0,columnspan=2,sticky="ew",pady=(3,6))
+        self.fileinfo.grid(row=r,column=0,columnspan=2,sticky="ew",pady=(1,2) if _UI_SHORT else (3,6))
         r+=1
         self.paper=_ds_tk.StringVar(value=_LG_PAPERS[0][0])
         self.align=_ds_tk.StringVar(value=_LG_ALIGNS[0])
@@ -350,7 +364,7 @@ class _UILogo:
         self.dither=_ds_tk.BooleanVar(value=False)
         def row(text):
             nonlocal r
-            _ui_label(left,text,13,True).grid(row=r,column=0,sticky="w",padx=(0,8),pady=2)
+            _ui_label(left,text,13,True).grid(row=r,column=0,sticky="w",padx=(0,8),pady=1 if _UI_SHORT else 2)
             r+=1
             return r-1
         y=row("용지")
@@ -379,9 +393,9 @@ class _UILogo:
         self.lscale=slider("진하기",40,220,4,self.level,"")
         self.dith=_ds_tk.Checkbutton(left,text="사진은 점 무늬로 (디더링)",variable=self.dither,command=self.later,
             bg=_UI_WHITE,fg=_DS_INK,activebackground=_UI_WHITE,selectcolor="white",font=_ui_font(13),bd=0,highlightthickness=0)
-        self.dith.grid(row=r,column=0,columnspan=2,sticky="w",pady=(2,4))
+        self.dith.grid(row=r,column=0,columnspan=2,sticky="w",pady=(0,1) if _UI_SHORT else (2,4))
         r+=1
-        _ui_frame(left,_DS_RULE,height=1).grid(row=r,column=0,columnspan=2,sticky="ew",pady=4)
+        _ui_frame(left,_DS_RULE,height=1).grid(row=r,column=0,columnspan=2,sticky="ew",pady=2 if _UI_SHORT else 4)
         r+=1
         self.conn=_PSConn(self,left,root,r)
         r+=2
@@ -496,9 +510,13 @@ class _UILogo:
 
     # ----- printer -----
     def device_changed(self):
+        if hasattr(self,"keybox"):
+            if self.epson_name(self.device.get()):self.keybox.pack(side="right",padx=(0,4))
+            else:self.keybox.pack_forget()
+        self.last_device=_ps_pick(self.device,getattr(self,"last_device",_PS_DEVICES["SPP-300"]["name"]))
         dev=_PS_DEVICES[_ps_key(self.device.get())]
         if not _pi_is_usb(self.port.get()):self.baud.set(str(dev["baud"]))
-        self.devnote.configure(text="기본 속도 %d bps (프린터 설정에 따라 다를 수 있음)"%dev["baud"])
+        self.devnote.configure(text=("기본 속도 %d bps" if _UI_SHORT else "기본 속도 %d bps (프린터 설정에 따라 다를 수 있음)")%dev["baud"])
     def where(self):
         port,baud=self.port.get(),self.baud.get()
         return port if _pi_is_usb(port) else "%s · %s bps"%(port,baud)
@@ -548,12 +566,19 @@ class _UILogo:
         return _PS_DEVICES[_ps_key(self.device.get())]
     def epson(self):
         return self.dev().get("logo")=="epson"
+    def epson_name(self,name):
+        for k in _PS_ORDER:
+            if _PS_DEVICES[k]["name"]==name:return _PS_DEVICES[k].get("logo")=="epson"
+        return False
+    def keycode(self):
+        """The chosen key code as two bytes, or None when it is not two characters between 32 and 126."""
+        return _lg_keycode(self.key.get())
     def print_once(self):
         if not self.made:return
         bits,W,H=self.made[:3]
         payload=_lg_raster(bits,W,H)
         port,baud=self.port.get(),self.baud.get()
-        flow=self.dev().get("flow",False)
+        flow=_ps_flow(self.dev())
         self.run("%s로 로고를 한 번 출력합니다 (저장하지 않음)…"%self.where(),lambda stop:_lg_send(port,baud,payload,usb=self.conn.usb,flow=flow),
                  lambda v:self.say("보냈습니다. 영수증 모양이 괜찮으면 '프린터에 로고 저장'을 눌러 주세요."))
     def save(self):
@@ -561,10 +586,13 @@ class _UILogo:
         bits,W,H,w,h,cut=self.made
         port,baud=self.port.get(),self.baud.get()
         ep=self.epson()
+        key=self.keycode() if ep else None
+        if ep and key is None:
+            self.say("키 코드는 글자 두 개로 입력해 주세요 (예: 01, 02, LG).",True);return
         if ep:
             what=("· 크기 %d×%d점 (%.1fKB), NV 그래픽 키 코드 %s (GS ( L)\n"
                   "· 같은 키 코드로 저장된 로고만 이 로고로 바뀌고, 다른 키 코드 로고는 그대로 남습니다.\n"
-                  "· 저장에 최대 1분쯤 걸릴 수 있습니다. 그동안 전원을 끄거나 다른 출력을 보내지 마세요.\n")%(W,H,W*H/8/1024,_LG_EP_KEY.decode("ascii"))
+                  "· 저장에 최대 1분쯤 걸릴 수 있습니다. 그동안 전원을 끄거나 다른 출력을 보내지 마세요.\n")%(W,H,W*H/8/1024,key.decode("ascii"))
         else:
             what=("· 크기 %d×%d점 (%.1fKB), 1번 로고 (FS q)\n"
                   "· 프린터에 FS q로 저장된 기존 로고는 모두 지워지고 이 로고로 바뀝니다.\n"
@@ -574,8 +602,8 @@ class _UILogo:
             "· 메모리는 자주 저장하면 상할 수 있어 꼭 필요할 때만 저장해 주세요.\n\n"
             "저장할까요?"%(self.device.get(),self.where(),what),icon="warning",default="no",parent=self.root)
         if not ok:return
-        payload=_lg_ep_define(bits,W,H) if ep else _lg_fsq(bits,W,H,1)
-        flow=self.dev().get("flow",False)
+        payload=_lg_ep_define(bits,W,H,key) if ep else _lg_fsq(bits,W,H,1)
+        flow=_ps_flow(self.dev())
         def done(state):
             if state=="answered":
                 self.say("저장을 마치고 프린터가 다시 응답했습니다. '저장된 로고 출력'으로 확인해 주세요.")
@@ -585,10 +613,13 @@ class _UILogo:
                  lambda stop:_lg_send(port,baud,payload,True,stop,self.conn.usb,flow,60 if ep else 25),done)
     def print_nv(self):
         port,baud=self.port.get(),self.baud.get()
-        ep=self.epson();flow=self.dev().get("flow",False)
-        name="키 코드 %s 로고"%_LG_EP_KEY.decode("ascii") if ep else "1번 로고"
+        ep=self.epson();flow=_ps_flow(self.dev())
+        key=self.keycode() if ep else None
+        if ep and key is None:
+            self.say("키 코드는 글자 두 개로 입력해 주세요 (예: 01, 02, LG).",True);return
+        name="키 코드 %s 로고"%key.decode("ascii") if ep else "1번 로고"
         self.run("%s로 저장된 %s를 출력합니다…"%(self.where(),name),
-                 lambda stop:_lg_send(port,baud,_lg_ep_print() if ep else _lg_nv_print(),usb=self.conn.usb,flow=flow),
+                 lambda stop:_lg_send(port,baud,_lg_ep_print(key) if ep else _lg_nv_print(),usb=self.conn.usb,flow=flow),
                  lambda v:self.say("보냈습니다. 로고가 안 나오면 아직 저장된 로고가 없거나 속도가 다른 것입니다."))
     def clear(self):
         if self.busy_elsewhere():return
@@ -611,7 +642,7 @@ class _UILogo:
             else:
                 self.say("지우는 명령을 보냈지만 프린터 응답은 확인하지 못했습니다. 10초쯤 기다린 뒤 '저장된 로고 출력'으로 확인해 주세요.")
         self.run("%s로 저장된 로고를 지우는 중입니다. 프린터 전원을 끄지 마세요…"%self.where(),
-                 lambda stop,style=self.dev()['clear'],flow=self.dev().get("flow",False):_lg_clear(port,baud,stop,self.conn.usb,style,flow),done)
+                 lambda stop,style=self.dev()['clear'],flow=_ps_flow(self.dev()):_lg_clear(port,baud,stop,self.conn.usb,style,flow),done)
 
 def _lg_subnav(pages,active,goto):
     """v11 (user's request): 프린터 테스트 | 로고테스트 inside the printer tab, in place of each page's heading."""
@@ -621,8 +652,8 @@ def _lg_subnav(pages,active,goto):
         if first is not None and isinstance(first,_ds_tk.Label) and first.cget("text") in ("프린터 테스트","로고테스트","프린터 세팅"):
             first.destroy()
         box=_ui_frame(title)
-        kids=title.winfo_children()
-        box.pack(side="left",before=kids[0]) if kids and kids[0] is not box else box.pack(side="left")
+        kids=[w for w in title.winfo_children() if w is not box and w.winfo_manager()=="pack"]   # v14: skip hidden ones (키 코드)
+        box.pack(side="left",before=kids[0]) if kids else box.pack(side="left")
         for i,name in enumerate(("프린터 테스트","로고테스트","프린터 세팅")):
             if i:_ui_frame(box,_DS_RULE,width=2).pack(side="left",fill="y",padx=(14,14),pady=6)
             on=i==k

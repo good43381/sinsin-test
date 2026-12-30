@@ -114,7 +114,7 @@ class Serial(unittest.TestCase):
         self.assertEqual([e[2] for e in FakeSerial.log if e[0]=="open"],[115200,9600])
         FakeSerial.speed=1
         self.assertIsNone(L("find_baud")("COM6"))
-        with self.assertRaises(ValueError):L("find_baud")("COM11")
+        with self.assertRaises(ValueError):L("find_baud")("LPT1")     # v14: COM11 and up are fine now (active ports)
     def test_send_store_waits_for_answer(self):
         payload=b"\x1c\x71"+b"x"*100
         self.assertEqual(L("send")("COM6","115200",payload,True),"answered")
@@ -173,7 +173,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(p[1],bytes.fromhex("1f1b1fc015141312111077"))      # the tool's 'Enable DIP Setting'
         self.assertEqual(p[2],bytes.fromhex("1f1b1fa1101112131415be"))
         self.assertEqual(p[3],bytes.fromhex("1f1b1f0909060666"))
-        self.assertEqual(self.ch("CPP3000","density","1"),bytes.fromhex("1f1b1fa906050403020116"))
+        self.assertEqual(self.ch("CPP3000","density","1"),[b"\x1b\x40",bytes.fromhex("1f1b1fa906050403020116")])
+        self.assertEqual(self.ch("CPP3000","usbmode","가상 COM (VCOM)"),[b"\x1b\x40",bytes.fromhex("1f1b1fa3161718191817 67")])   # like the tool: ESC @ first
+        self.assertEqual(self.ch("CPP3000","usbmode","USB 프린터 (UTP)")[1][-1],0x76)
     def test_driver_names(self):
         names=ctx["_pi_drv_names"](lambda:["BIXOLON SRP-350III","Microsoft Print to PDF","Fax","OneNote (Desktop)","Microsoft XPS Document Writer","팩스","BIXOLON SRP-350III",""])
         self.assertEqual(names,["BIXOLON SRP-350III"])
@@ -225,7 +227,7 @@ class EpsonEUm30(unittest.TestCase):
         d=self.D["EU-m30"]
         self.assertIn("EU-m30",ctx["_PS_ORDER"])
         self.assertEqual((d["baud"],d["clear"],d["logo"],d["flow"]),(115200,"epson","epson",True))
-        self.assertIn("EPSON EU-m30",ctx["_ps_names"]())
+        self.assertIn("PS20 키오스크 (EPSON EU-m30)",ctx["_ps_names"]())
     def test_settings(self):
         IN,OUT=bytes.fromhex("1d2845030001494e"),bytes.fromhex("1d28450400024f5554")
         self.assertEqual(self.ch("density","70%"),[IN,bytes.fromhex("1d284504000505faff"),OUT])   # 65530
@@ -240,6 +242,44 @@ class EpsonEUm30(unittest.TestCase):
         self.assertEqual(self.ch("usbmode","벤더 클래스"),[IN,bytes.fromhex("1d28450300 0f 01 30"),OUT])
         self.assertEqual(self.ch("baud","9600"),[IN,bytes.fromhex("1d284506000b01")+b"9600",OUT])          # fn 11 a=1 "9600"
         self.assertEqual(self.ch("baud","115200 (기본)")[1],bytes.fromhex("1d284508000b01")+b"115200")
+    def test_groups(self):
+        menu=ctx["_ps_menu"]()
+        self.assertEqual(menu[0],"── 일반 프린터 ──")
+        self.assertEqual(menu[1:5],[self.D[k]["name"] for k in ("TS","TS400B","TS400W","CPP3000")])
+        self.assertEqual(menu[1:5],["세우 SLK-TS100 · TS400","세우 SLK-TS400B (블루투스)","세우 SLK-TS400W (Wi-Fi)","CPP3000"])
+        self.assertEqual(menu[5],"BST PR-200")
+        self.assertEqual(menu[6],"── 키오스크 프린터 ──")
+        self.assertEqual(menu[7:],["K1 키오스크 (빅솔론 SPP-300)","T4 · T6 (SCP-380CII)","PS20 키오스크 (EPSON EU-m30)"])
+        class Var:
+            def __init__(self,v):self.v=v
+            def get(self):return self.v
+            def set(self,v):self.v=v
+        v=Var("── 키오스크 프린터 ──")
+        self.assertEqual(ctx["_ps_pick"](v,"x"),"K1 키오스크 (빅솔론 SPP-300)");self.assertEqual(v.v,"K1 키오스크 (빅솔론 SPP-300)")
+        v=Var("PS20 키오스크 (EPSON EU-m30)");self.assertEqual(ctx["_ps_pick"](v,"x"),"PS20 키오스크 (EPSON EU-m30)")
+        v=Var("아무거나");self.assertEqual(ctx["_ps_pick"](v,"CPP3000"),"CPP3000")
+    def test_auto_logo(self):
+        self.assertEqual(self.ch("toplogo","켜기 · 가운데"),bytes.fromhex("1b40 1c284506003e02 3031 31 00"))
+        self.assertEqual(self.ch("toplogo","켜기 · 왼쪽")[-2],0x30)
+        self.assertEqual(self.ch("toplogo","끄기"),bytes.fromhex("1b40 1c284506003c02 30 434c52"))
+        self.assertEqual(self.ch("bottomlogo","켜기 · 오른쪽"),bytes.fromhex("1b40 1c284505003f02 3031 32"))
+        self.assertEqual(self.ch("bottomlogo","끄기"),bytes.fromhex("1b40 1c284506003c02 31 434c52"))
+    def test_handshake_and_status(self):
+        IN,OUT=bytes.fromhex("1d2845030001494e"),bytes.fromhex("1d28450400024f5554")
+        self.assertEqual(self.ch("handshake","XON/XOFF"),[IN,bytes.fromhex("1d284503000b0331"),OUT])
+        self.assertEqual(self.ch("handshake","DTR/DSR (기본)")[1],bytes.fromhex("1d284503000b0330"))
+        t=ctx["_ps_ep_status_text"]
+        self.assertEqual(t(b"\x12",b"\x12"),"커버 닫힘 · 용지 있음 · 오류 없음")
+        self.assertEqual(t(b"\x16",b"\x1e"),"커버 열림 · 용지 부족 · 오류 없음")
+        self.assertEqual(t(b"\x72",b"\x72"),"커버 닫힘 · 용지 없음 · 오류 있음 · 용지 없어 멈춤")
+        self.assertIsNone(t(b"",b"\x12"));self.assertIsNone(t(b"\x13",b"\x12"))
+        import tempfile,os
+        p=os.path.join(tempfile.mkdtemp(),"sub","f.txt")
+        self.assertEqual(ctx["_ps_flow_load"](p),"dtr")
+        self.assertTrue(ctx["_ps_flow_save"]("xon",p));self.assertEqual(ctx["_ps_flow_load"](p),"xon")
+        self.assertFalse(ctx["_ps_flow_save"]("bad",p))
+        self.assertEqual(ctx["_lg_keycode"]("02"),b"02");self.assertIsNone(ctx["_lg_keycode"]("1"));self.assertIsNone(ctx["_lg_keycode"]("가나"))
+        self.assertEqual(ctx["_ps_ep_logo"](True,49,b"LG"),bytes.fromhex("1b40 1c284505003f02")+b"LG1")
     def test_serial_flow(self):
         made=[]
         fake=types.ModuleType("serial")
@@ -249,11 +289,13 @@ class EpsonEUm30(unittest.TestCase):
         try:
             ctx["_pi_open"]("COM3",115200,24000,None,True)
             ctx["_pi_open"]("COM3",115200,10)
+            ctx["_pi_open"]("COM3",115200,10,None,"xon")
         finally:
             if old is None:sys.modules.pop("serial",None)
             else:sys.modules["serial"]=old
         self.assertTrue(made[0]["dsrdtr"]);self.assertGreater(made[0]["write_timeout"],60)
         self.assertFalse(made[1]["dsrdtr"]);self.assertLess(made[1]["write_timeout"],5)
+        self.assertTrue(made[2]["xonxoff"]);self.assertFalse(made[2]["dsrdtr"]);self.assertFalse(made[0]["xonxoff"])
 
 class PCName(unittest.TestCase):
     def test_name(self):

@@ -55,6 +55,17 @@ def _ui_style(root):
         selectbackground=[("readonly","white")])
     style.configure("SS.Vertical.TScrollbar",troughcolor="#F0F4F7",bordercolor="#F0F4F7",
                     background="#C7D4DB",arrowcolor="#516573",arrowsize=13)
+    style.configure("SSSmall.TCombobox",fieldbackground="#E4F2EF",background="#E4F2EF",foreground=_DS_ACC,
+        bordercolor="#E4F2EF",lightcolor="#E4F2EF",darkcolor="#E4F2EF",arrowcolor=_DS_ACC,arrowsize=11,padding=(2,0))
+    style.map("SSSmall.TCombobox",fieldbackground=[("readonly","#E4F2EF"),("disabled","#EEF2F4")],
+        foreground=[("disabled","#9AA8B1"),("readonly",_DS_ACC)],selectforeground=[("readonly",_DS_ACC)],
+        selectbackground=[("readonly","#E4F2EF")])
+    # v14 (user's request): 프린터 세팅's list bar has no arrow buttons, so it has no empty space at its top and bottom
+    style.configure("SSBare.Vertical.TScrollbar",troughcolor="#F0F4F7",bordercolor="#F0F4F7",background="#C7D4DB",
+                    lightcolor="#C7D4DB",darkcolor="#C7D4DB",gripcount=0,arrowsize=10)
+    try:style.layout("SSBare.Vertical.TScrollbar",[("Vertical.Scrollbar.trough",{"sticky":"ns","children":[
+                    ("Vertical.Scrollbar.thumb",{"expand":"1","sticky":"nswe"})]})])
+    except _ds_tk.TclError:pass
     root.option_add("*TCombobox*Listbox.font",_ui_font(14))
     return style
 

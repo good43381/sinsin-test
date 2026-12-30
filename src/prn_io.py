@@ -8,13 +8,77 @@ _PI_USBPRINT=b"\xad\x8f\xd7\x28\x12\x5a\xd1\x11\xae\x5b\x00\x00\xf8\x79\xe1\x5c"
 _PI_USB_TAG="USB: "
 _PI_DRV_TAG="드라이버: "        # v13 (user's request): an installed Windows printer, sent as a RAW print job
 _PI_DRV_SKIP=("fax","pdf","xps","onenote","팩스")
+_PI_IP_TAG="IP: "               # v14 (user's request): a network printer, 'IP: 192.168.0.50:9100' (raw TCP, as the IP test does)
+
+def _pi_is_com(name):
+    """v14: any COM port Windows can have (COM1..COM256), not only the ten on the printer tab."""
+    s=str(name)
+    return s[:3]=="COM" and s[3:].isdigit() and 1<=int(s[3:])<=256
+
+def _pi_serialcomm():
+    return _di_reg_values(r"HARDWARE\DEVICEMAP\SERIALCOMM")
+
+def _pi_active_coms(read=None):
+    """v14 (user's request): the COM ports this PC has right now, in number order (the registry SERIALCOMM list,
+    the list Device Manager's ports come from). None when it cannot be read, so callers fall back to COM1..COM10."""
+    try:vals=(read or _pi_serialcomm)()
+    except Exception:return None
+    if vals is None:return None
+    names={str(v).strip().upper() for v in dict(vals).values()}
+    return sorted((n for n in names if _pi_is_com(n)),key=lambda n:int(n[3:]))
+
+def _pi_is_ip(name):
+    return str(name).startswith(_PI_IP_TAG)
+
+def _pi_ip_parse(name):
+    """'IP: a.b.c.d:port' -> (ip, port); ValueError when it is not one."""
+    text=str(name)[len(_PI_IP_TAG):].strip() if _pi_is_ip(name) else str(name).strip()
+    host,_,port=text.partition(":")
+    parts=host.split(".")
+    if len(parts)!=4 or not all(p.isdigit() and 0<=int(p)<=255 for p in parts):raise ValueError("IP 주소가 올바르지 않습니다.")
+    port=int(port) if port.isdigit() else 9100
+    if not 1<=port<=65535:raise ValueError("포트 번호가 올바르지 않습니다.")
+    return ".".join(str(int(p)) for p in parts),port
+
+def _pi_ip_name(ip,port=9100):
+    return "%s%s:%d"%(_PI_IP_TAG,ip,port)
+
+class _PIIP:
+    """Raw TCP to a network printer. Status is not read (like USB and drivers)."""
+    def __init__(self,ip,port,timeout=5):
+        import socket
+        try:self.s=socket.create_connection((ip,port),timeout=timeout)
+        except OSError as exc:
+            raise OSError("%s:%d 프린터에 연결하지 못했습니다. IP·포트와 프린터 전원·랜선을 확인해 주세요. (%s)"%(ip,port,exc))
+        self.s.settimeout(30)
+    def __enter__(self):return self
+    def __exit__(self,*a):self.close();return False
+    def close(self):
+        if self.s:
+            try:self.s.close()
+            except OSError:pass
+            self.s=None
+    def reset_input_buffer(self):pass
+    def reset_output_buffer(self):pass
+    def flush(self):pass
+    def read(self,n):
+        """v14: a network printer answers status requests over the same connection."""
+        import socket
+        self.s.settimeout(1.5)
+        try:return self.s.recv(n)
+        except (socket.timeout,OSError):return b""
+        finally:self.s.settimeout(30)
+    def write(self,data):
+        data=bytes(data)
+        self.s.sendall(data)
+        return len(data)
 
 def _pi_is_drv(name):
     return str(name).startswith(_PI_DRV_TAG)
 
 def _pi_is_usb(name):
-    """True for every connection without a COM speed: a USB printer or a printer driver."""
-    return str(name).startswith(_PI_USB_TAG) or _pi_is_drv(name)
+    """True for every connection without a COM speed: a USB printer, a printer driver or (v14) an IP printer."""
+    return str(name).startswith(_PI_USB_TAG) or _pi_is_drv(name) or _pi_is_ip(name)
 
 class _PIDriver:
     """One RAW job through the Windows spooler (OpenPrinter, StartDocPrinter 'RAW', WritePrinter).
@@ -175,18 +239,21 @@ def _pi_usb_list():
 
 def _pi_open(port,baud,size=0,usb=None,flow=False):
     """port is COM1..COM10, a 'USB: name' or a '드라이버: name' entry; usb maps those names to device paths / printer names.
-    flow=True (EU-m30): DTR/DSR hardware flow control, because its receive buffer is only 4 KB."""
+    flow=True or "dtr" (EU-m30): DTR/DSR hardware flow control, because its receive buffer is only 4 KB;
+    flow="xon" (v14): XON/XOFF, after the EU-m30 handshake was switched to it."""
     if _pi_is_drv(port):
         name=(usb or {}).get(port) or port[len(_PI_DRV_TAG):]
         return _PIDriver(name)
+    if _pi_is_ip(port):
+        return _PIIP(*_pi_ip_parse(port))
     if _pi_is_usb(port):
         path=(usb or {}).get(port)
         if not path:raise ValueError("USB 프린터를 다시 찾아 주세요 (포트 목록 새로고침).")
         return _PIUSB(path)
-    if port not in _PI_COMS:raise ValueError("지원하지 않는 포트입니다.")
+    if not _pi_is_com(port):raise ValueError("지원하지 않는 포트입니다.")
     import serial as wire
     return wire.Serial(port=port,baudrate=int(baud),bytesize=wire.EIGHTBITS,parity=wire.PARITY_NONE,
-                       stopbits=wire.STOPBITS_ONE,timeout=0.4,dsrdtr=bool(flow),
+                       stopbits=wire.STOPBITS_ONE,timeout=0.4,dsrdtr=bool(flow) and flow!="xon",xonxoff=flow=="xon",
                        write_timeout=size*10/int(baud)+(90 if flow else 3))
 
 def _pi_send(port,baud,payload,usb=None,pause=0.0,flow=False):

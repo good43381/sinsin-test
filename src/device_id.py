@@ -171,6 +171,41 @@ def _di_ident(model):
     if model["cpu"] or model["res"] or model["touch"]:return "후보 / 이름 확인" if model["codes"] else "후보"
     return "이름 있으면 확인" if model["codes"] else "정보 부족"
 
+_DI_HIDE=("사용자 말","사용자 확인")
+
+def _di_source(text):
+    """v14 (user's request "사용자말은 안나오도록 지워줘"): the 출처 text without the parts that quote the user
+    ('이름은 사용자 말 …', '모델명은 사용자 확인 …'). The data itself is not changed."""
+    parts=[p.strip() for p in str(text or "").split(";")]
+    return "; ".join(p for p in parts if p and not any(h in p for h in _DI_HIDE))
+
+_DI_FIELD_NAMES=(("SystemManufacturer","본체 제조사"),("SystemProductName","본체 모델"),("BaseBoardManufacturer","보드 제조사"),
+                 ("BaseBoardProduct","보드 모델"),("BIOSVendor","BIOS 제조사"),("BIOSVersion","BIOS 버전"),("BIOSReleaseDate","BIOS 날짜"))
+
+def _di_detail(m):
+    """v14 (user's request "장비목록에 실측장비더블클릭하면 내용나오도록해주고"): text for one 장비 목록 row."""
+    names=dict(_DI_FIELD_NAMES)
+    lines=[" ".join(x for x in (m["maker"],m["name"]) if x),
+           "종류: "+(m["kind"] or "-"),
+           "판정: "+_di_ident(m)]
+    if m["codes"]:lines.append("모델명: "+", ".join(m["codes"]))
+    if m["cpu_label"] or m["cpu"]:lines.append("CPU: "+(m["cpu_label"] or ", ".join(m["cpu"])))
+    if m["screen"]:lines.append("화면: "+m["screen"])
+    if m["res"]:lines.append("해상도: "+", ".join("%d×%d"%tuple(r) for r in m["res"]))
+    if m["touch"]:lines.append("터치: "+", ".join(m["touch"]))
+    if m["com"]:lines.append("COM 포트: %d개"%m["com"])
+    if m["os"] and m["os"]!="Windows":lines.append("운영체제: "+m["os"])
+    if m["printer"]:lines.append("프린터: "+m["printer"])
+    cond=[(names.get(k,k),v) for k,v in tuple(m["smbios"])+tuple(m["bios"])]
+    if cond or m["usb"]:
+        lines+=["","확인 조건"]
+        lines+=["  %s: %s"%(k,v) for k,v in cond]
+        lines+=["  USB: %s%s"%(vid,":"+pid if pid else "") for vid,pid in m["usb"]]
+    if m["note"]:lines+=["","메모",m["note"]]
+    src=_di_source(m["source"])
+    if src:lines+=["","출처",src]
+    return "\n".join(lines)
+
 def _di_summary(results):
     sure=[r for r in results if r["level"]==2 and r["model"]["kind"] not in ("프린터","키오스크 프린터","호출기","보조 화면")]
     maybe=[r for r in results if r["level"]==1 and r["model"]["kind"] not in ("프린터","키오스크 프린터","호출기","보조 화면")]
