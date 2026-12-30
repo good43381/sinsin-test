@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "data_version": 13,
+  "data_version": 14,
   "min_app": 7,
-  "updated": "2026-12-29",
+  "updated": "2026-12-30",
   "brands": {
     "아임유": ["IMU", "IMUPOS", "아임유"],
     "빅솔론": ["BIXOLON", "빅솔론"]
@@ -147,6 +147,21 @@
       "verdict": "사용자 실측: 아임유 G250",
       "note": "실측 장비: O.E.M / WKU-J4125-D 보드(본체·보드 버전 1.3), Celeron J4125, Windows 10 Enterprise 2016 LTSB 64비트, 1024×768, COM 7개(COM7은 CP210x USB 직렬 10C4:EA60), ACDC 터치 32D7:0002, TAMMUZ SSD 128GB. 빅솔론 K1 키오스크와 CPU·터치가 같지만 보드 이름(WKU-J4125-D)으로 구분",
       "source": "사용자 장비 실측 (2026-12-29, 'PC 정보 복사' 결과); 이름은 사용자 말 'G250으로 장비등록해줘', '아임유 G250'"
+    },
+    {
+      "maker": "아임유",
+      "name": "E250",
+      "kind": "POS",
+      "cpu": ["J6412"],
+      "cpu_label": "Celeron J6412",
+      "res": [[1024, 768]],
+      "touch": ["SiS"],
+      "com": 6,
+      "smbios": [["SystemManufacturer", "Realbom"], ["SystemProductName", "WKU-J6412"], ["BaseBoardManufacturer", "Realbom"], ["BaseBoardProduct", "WKU-J6412"], ["BIOSVendor", "American Megatrends International, LLC."]],
+      "bios": [["BIOSVersion", "V1.6"], ["BIOSReleaseDate", "12/06/2024"]],
+      "verdict": "사용자 실측: 아임유 E250",
+      "note": "실측 장비: Realbom / WKU-J6412 보드(본체 버전 V1.6), Celeron J6412, Windows 10 IoT Enterprise LTSC 2021 64비트, 1024×768, COM 6개, SiS 터치 0457:15BD, KINGSTON SSD 128GB. PS플러스 키오스크 2종과 CPU·COM 개수가 같지만 보드 이름(WKU-J6412)으로 구분",
+      "source": "사용자 장비 실측 (2026-12-30, 'PC 정보 복사' 결과); 이름은 사용자 말 'E250으로 등록해줘'"
     }
   ]
 }
