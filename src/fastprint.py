@@ -12,8 +12,11 @@ def _ui_send_9600(port,payload):
 
 class _UIQuickPrint:
     def quick_controls(self,locked):
-        for b in [*self.speed_buttons.values(),*self.buttons.values(),self.renew]:
+        for b in [*self.speed_buttons.values(),*self.buttons.values(),self.renew]+([self.custombtn] if hasattr(self,"custombtn") else []):
             b.configure(state="disabled" if locked else "normal")
+        box=getattr(self,"speedbox",None)            # v14: the 포트 지정 speed box (off for a printer driver)
+        if box is not None:
+            box.configure(state="disabled" if locked or self.custom_target.get("kind")!="com" else "readonly")
     def normal_print(self,command):
         if self.root.is_testing or self.fastjob:return
         command()

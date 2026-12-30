@@ -98,9 +98,9 @@ class _UIDisk:
         self.icons={}
         self.switcher=_ui_frame(self.tablebox,_UI_WHITE)
         self.switcher.grid(row=1,column=0,columnspan=2,sticky="ew")
-        self.npage=_ui_button(self.switcher,"다음",lambda:self.turn(1),"plain",13,pady=3,padx=7)
+        self.npage=_ui_button(self.switcher,"다음",lambda:self.turn(1),"soft",13,pady=4,padx=12)
         self.npage.pack(side="right")
-        self.ppage=_ui_button(self.switcher,"이전",lambda:self.turn(-1),"plain",13,pady=3,padx=7)
+        self.ppage=_ui_button(self.switcher,"이전",lambda:self.turn(-1),"soft",13,pady=4,padx=12)
         self.ppage.pack(side="right")
         self.pages=_ui_label(self.switcher,"",12,False,_DS_NOTE,width=1)
         self.pages.pack(side="left",fill="x",expand=True,padx=(10,2))
