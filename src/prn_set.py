@@ -190,12 +190,12 @@ _PS_DEVICES["EU-m30"]=dict(name="PS20 키오스크 (EPSON EU-m30)",baud=115200,c
              warn="벤더 클래스로 바꾸면 Windows USB 프린터 목록과 일반 드라이버로는 연결되지 않고 Epson 전용 드라이버가 필요합니다."),
       ])
 # v14 (user's request "프린터란에 일반프린터랑 키오스크 프린터랑 나눠서 보이게해줘", "세우프린터는 일반프린터야"):
-# the 프린터 lists show two groups, each under a heading line that cannot be chosen.
+# the 프린터 lists show groups, each under a heading line that cannot be chosen.
 # v14 (user's request "TS400 B 랑 W 따로따로 프린터세팅에 넣어주고"): the Bluetooth and Wi-Fi TS400 models, each with the
 # TS settings and its own 블루투스 설정 / Wi-Fi 설정 window (sewoo_net.py, MemorySaver 3.05 commands).
 for _k,_n,_net,_what in (("TS400B","세우 SLK-TS400B (블루투스)","bt","블루투스"),("TS400W","세우 SLK-TS400W (Wi-Fi)","wifi","Wi-Fi")):
     _PS_DEVICES[_k]=dict(_PS_DEVICES["TS"],name=_n,net=_net,
-        note="Configuration Utility·MemorySaver와 같은 명령입니다. %s 설정은 왼쪽 아래 '%s 설정'에서 합니다(MemorySaver 3.05와 같은 명령)."%(_what,_what))
+        note="Configuration Utility·MemorySaver와 같은 명령입니다. %s 설정은 아래 '%s 설정'에서 합니다(MemorySaver 3.05와 같은 명령)."%(_what,_what))
 del _k,_n,_net,_what
 # v14 (user's request "BST PR-200 모델도 추가해서 만들어줘", "일반프린터에넣으면되고"): BST PR-200, from its setting tool
 # PR200_Selftest_kr v0.91 (POS Printer Utility, native MFC; read, not run). All settings go together in one frame:
@@ -217,9 +217,29 @@ def _ps_pr_read(port,baud,usb=None):
             if part:got+=part
             elif len(got)>=10:break
     return got
+def _ps_pr_read_wait(port,baud,usb=None,expect=None,limit=12):
+    """v14 (user: "BST 프린터가 안되는거같아"): a real PR-200 takes the save but answers nothing for about 6 s afterwards, so keep asking.
+    expect: the values just saved; ends when they are read, else gives the last answer there was."""
+    end=_pi_time.monotonic()+limit;best=b""
+    while True:
+        try:
+            got=_ps_pr_read(port,baud,usb)
+            if len(got)>=10:
+                best=got
+                if expect is None or got==bytes(expect[:len(got)]):return got
+        except OSError:
+            if _pi_time.monotonic()>=end and not best:raise
+        if _pi_time.monotonic()>=end:return best
+        _pi_time.sleep(0.3)
+def _ps_pr_save(port,baud,payload,usb=None,expect=None):
+    """Send the settings frame; with expect, read them back (None: not read)."""
+    _pi_send(port,baud,payload,usb,0.3)
+    if expect is None:return None
+    try:return _ps_pr_read_wait(port,baud,usb,expect)
+    except OSError:return b""
 _PS_PR_PCT=[("100% (기본)",0),("50%",1),("70%",2),("90%",3)]
-_PS_DEVICES["PR-200"]=dict(name="BST PR-200",baud=9600,clear="blank",whole=True,net="pr",   # 01:28 "PR200도 블루투스 와이파이 되는장비라서"
-    note="BST POS Printer Utility(PR200 Selftest v0.91)와 같은 명령입니다. 모든 설정이 한 번에 저장되므로 먼저 '현재 설정 읽기'를 눌러 주세요(COM·IP 연결). 블루투스·Wi-Fi 옵션 모델은 아래 버튼으로 설정합니다.",
+_PS_DEVICES["PR-200"]=dict(name="BST PR-200 (Wi-Fi·블루투스)",baud=9600,clear="blank",whole=True,net="pr",   # 01:28 "PR200도 블루투스 와이파이 되는장비라서"
+    note="BST POS Printer Utility(PR200 Selftest v0.91)와 같은 명령입니다. 모든 설정이 한 번에 저장되므로 먼저 '현재 설정 읽기'를 눌러 주세요(USB·COM·IP 연결). 블루투스·Wi-Fi 옵션 모델은 아래 버튼으로 설정합니다.",
     items=[
         dict(key="density",label="인쇄 농도",choices=[("%d단계%s"%(n," (기본)" if n==6 else ""),n) for n in range(1,9)],default=5),
         dict(key="usbmode",label="USB 통신 모드",usb=True,choices=[("USB 프린터 (기본)",0),("가상 COM",1)]),
@@ -233,7 +253,8 @@ _PS_DEVICES["PR-200"]=dict(name="BST PR-200",baud=9600,clear="blank",whole=True,
         dict(key="linespace",label="줄 간격 (Line Space)",choices=_PS_PR_PCT),
         dict(key="margin",label="하단 여백",choices=[("%dmm%s"%(n*5," (기본)" if n==1 else ""),n) for n in range(5)],default=1),
     ])
-_PS_GROUPS=(("일반 프린터",("TS","TS400B","TS400W","CPP3000","PR-200")),("키오스크 프린터",("SPP-300","SCP","EU-m30")))   # 05:49 "SCP-380Cll 모델 은 T4 T6키오스크에거라 위치옮기고"
+# v14 (user's request "BST프린터도 우측에 와이파이/블루투스 내용적어주고 네트워크프린터와 일반프린터 구분해줘"): the models with Wi-Fi or Bluetooth
+_PS_GROUPS=(("일반 프린터",("TS","CPP3000")),("네트워크 프린터",("TS400B","TS400W","PR-200")),("키오스크 프린터",("SPP-300","SCP","EU-m30")))   # 05:49 "SCP-380Cll 모델 은 T4 T6키오스크에거라 위치옮기고"
 # v14 (user: "프린터드라이버에 cpp3000 연결시 usb모드 가상com포트 전환이안되서"): the Gprinter tool sends ESC @ ('cls')
 # before every setting (PTtestDemo.Form1: SendData_Printer(cls) then the command, e.g. button37 USB mode A3 .. 76/67),
 # also through a printer driver (SendToDriver: one RAW job per send). The single CPP3000 settings now do the same.
@@ -292,6 +313,17 @@ def _ps_hex(payload):
     parts=payload if isinstance(payload,(list,tuple)) else [payload]
     return " | ".join(" ".join("%02X"%b for b in p) for p in parts)
 
+def _ps_wired(it):
+    """v14 (user's request "무선연결의경우 연결시 설정가능한부분만 나오도록해줘"): settings of the cable only (COM speed, handshake, USB
+    mode) are hidden while the port is an IP. The CPP3000's speed stays: it goes out with its other DIP switches and cannot be read."""
+    return bool((it.get("baud") or it.get("usb") or it.get("flowset")) and not it.get("dipbaud"))
+
+def _ps_ip_check(ip,port):
+    """None when the printer takes a connection (nothing is sent), else the reason."""
+    try:
+        with _PIIP(ip,port):return None
+    except OSError as ex:return str(ex)
+
 class _PSConn:
     """Port (COM1..10, USB printers and printer drivers) and speed with 찾기, shared by 로고테스트 and 프린터 세팅."""
     def __init__(self,owner,parent,root,row0):
@@ -311,9 +343,9 @@ class _PSConn:
         sp=_ui_frame(parent);sp.grid(row=row0+1,column=1,sticky="ew",pady=2);sp.columnconfigure(0,weight=1)
         self.bauds=_ui_combo(sp,_LG_BAUDS,textvariable=self.baud,width=7)
         self.bauds.grid(row=0,column=0,sticky="ew")
-        self.find=_ui_button(sp,"찾기",owner.find_baud,"soft",12,padx=6,pady=2)
+        self.find=_ui_button(sp,"속도 찾기",owner.find_baud,"soft",13,padx=8,pady=4)
         self.find.grid(row=0,column=1,padx=(5,0))
-        self.seen=None
+        self.seen=None;self.paths={}
         self.refresh()
         # v14 (user's request "기존 와이파이프린터연결시 USB로 바로인식하는기능이 필요해서", answer "1번 바로 고르기"):
         # every 2 s look for a USB printer or COM port that was not there before; a new one is picked at once
@@ -330,11 +362,28 @@ class _PSConn:
         self.after_id=None
     def plugged(self):
         """(USB printer labels, COM ports) present now; cheap enough to run every 2 s (no printer driver list)."""
-        try:usb={label for label,_ in _pi_usb_list()}
-        except Exception:usb=set()
+        try:found=_pi_usb_list()
+        except Exception:found=[]
+        if self.rename(found):self.refresh()
+        usb={label for label,_ in found}
+        if not self.owner.job and not getattr(self.root,"is_testing",False):
+            for path in _pi_usb_unnamed(found)[:1]:_pi_thr.Thread(target=_pi_usb_ask,args=(path,),daemon=True).start()
         try:coms=set(_pi_active_coms() or [])
         except Exception:coms=set()
         return usb,coms
+    def rename(self,found):
+        """v14: the same printer under a new name (it has said who it is): the chosen port follows, nothing counts as plugged in."""
+        now={path:label for label,path in found}
+        moved={old:now[path] for old,path in self.paths.items() if now.get(path,old)!=old}
+        self.paths=dict(found)
+        if not moved:return False
+        if self.seen is not None:self.seen=({moved.get(n,n) for n in self.seen[0]},self.seen[1])
+        line=getattr(self.owner,"status",None)                    # "…를 골랐습니다" said the old name a moment ago
+        for old,new in moved.items():
+            if line is not None and "'%s%s'"%(_PI_USB_TAG,old) in line.cget("text"):line.configure(text=line.cget("text").replace(_PI_USB_TAG+old,_PI_USB_TAG+new))
+        port=self.port.get()
+        if port[len(_PI_USB_TAG):] in moved and port.startswith(_PI_USB_TAG):self.port.set(_PI_USB_TAG+moved[port[len(_PI_USB_TAG):]])
+        return True
     def poll(self,again=True):
         try:
             now=self.plugged()
@@ -345,7 +394,9 @@ class _PSConn:
                     keep=self.port.get();self.refresh()
                     entries=[v for head,items in self.groups for v in items]
                     pick=next((n for n in new if n in entries),None)
-                    if pick:
+                    if pick and self.port.get()==_PI_USB_TAG+_PI_USB_ANY and pick.startswith(_PI_USB_TAG):     # several: not chosen for the user
+                        self.owner.say("USB 프린터 '%s'이(가) 연결됐습니다."%pick[len(_PI_USB_TAG):])        # the fixed entry finds it by itself
+                    elif pick:
                         self.port.set(pick);self.last_port=pick;self.changed()
                         self.owner.say("USB로 새로 연결된 프린터를 찾아 포트를 '%s'(으)로 골랐습니다."%pick)
                     elif keep not in entries:
@@ -358,12 +409,17 @@ class _PSConn:
         if again:self.schedule()
     def only_usb(self):
         """The one USB printer present now, or None (none or several)."""
-        found=[n for n in self.usb if n.startswith(_PI_USB_TAG)]
+        found=[n for n in self.usb if n.startswith(_PI_USB_TAG) and n!=_PI_USB_TAG+_PI_USB_ANY]
         return found[0] if len(found)==1 else None
+    def name_usb(self):
+        """v14: the fixed USB entry gives way to 'USB: name' while exactly one USB printer is connected."""
+        if self.port.get()==_PI_USB_TAG+_PI_USB_ANY and self.only_usb():self.port.set(self.only_usb())
     def refresh(self):
         try:found=_pi_usb_list()
         except Exception:found=[]
-        self.usb={_PI_USB_TAG+label:path for label,path in found}
+        self.rename(found)
+        self.usb={_PI_USB_TAG+_PI_USB_ANY:""}                     # v14: the fixed entry; its path is looked up when sending
+        self.usb.update({_PI_USB_TAG+label:path for label,path in found})
         self.usb.update({_PI_DRV_TAG+name:name for name in _pi_drv_names()})      # v13: installed printer drivers
         # v14: IP printers — the ones 'IP 프린터 찾기' found, and the address typed on the printer tab
         ips=[_pi_ip_name(ip,port) for ip,port in getattr(self.root,"found_printers",[])]
@@ -390,8 +446,9 @@ class _PSConn:
         values=[v for head,items in self.groups for v in [head]+list(items)]
         self.ports.configure(values=values)
         entries=[v for head,items in self.groups for v in items]
-        if self.port.get() not in entries:
-            self.port.set(entries[0] if entries else "")
+        if self.port.get() not in entries:                        # a USB printer that is gone: stay on USB with the fixed entry
+            self.port.set(_PI_USB_TAG+_PI_USB_ANY if self.port.get().startswith(_PI_USB_TAG) else entries[0])
+        self.name_usb()
         self.last_port=self.port.get()
         self.changed()
     def picked(self):
@@ -401,6 +458,7 @@ class _PSConn:
             if name==head:self.port.set(items[0]);break
         else:
             if not any(name in items for head,items in self.groups):self.port.set(self.last_port)
+        self.name_usb()
         self.last_port=self.port.get()
         self.changed()
     def changed(self):
@@ -430,15 +488,29 @@ class _UIPrinterSet:
         self.note=_ui_label(left,"",12,False,_DS_NOTE,wraplength=240)
         self.note.grid(row=3,column=0,columnspan=2,sticky="ew",pady=(8,0))
         left.bind("<Configure>",lambda e:self.note.configure(wraplength=max(120,e.width-30)))
-        # v14: EU-m30 only — cover and paper status (COM or IP; USB and drivers cannot read the answer)
-        self.statbtn=_ui_button(left,"상태 확인 (커버·용지)",self.check_status,"soft",12,padx=6,pady=2)
+        # v14: EU-m30 only — cover and paper status (USB, COM or IP; a driver cannot read the answer)
+        self.statbtn=_ui_button(left,"상태 확인 (커버·용지)",self.check_status,"soft",13,padx=6,pady=6)
         self.statbtn.grid(row=4,column=0,columnspan=2,sticky="ew",pady=(8,0))
         # v14: TS400B / TS400W — the Bluetooth or Wi-Fi window (same row as 상태 확인, which is EU-m30 only)
-        self.netbtn=_ui_button(left,"",self.open_net,"soft",12,padx=6,pady=2)
+        self.netbtn=_ui_button(left,"",self.open_net,"soft",13,padx=6,pady=6)
         self.netbtn.grid(row=4,column=0,columnspan=2,sticky="ew",pady=(8,0));self.netbtn.grid_remove()
         self.netwin=None
         self.flowlabel=_ui_label(left,"",11,False,_DS_NOTE)
         self.flowlabel.grid(row=5,column=0,columnspan=2,sticky="w",pady=(4,0))
+        # v14 (user's request "이아이피로연결 기능은 밖으로빼서 ip무선연결후 설정할수있는기능으로 따로빼줘"): type the IP (the Wi-Fi
+        # window fills it in), connect, and every setting on this page goes over the network
+        wl=_ui_frame(left);wl.grid(row=6,column=0,columnspan=2,sticky="ew",pady=(10 if _UI_SHORT else 16,0));wl.columnconfigure(0,weight=1)
+        _ui_frame(wl,_DS_RULE,height=1).grid(row=0,column=0,columnspan=2,sticky="ew",pady=(0,6 if _UI_SHORT else 10))
+        _ui_label(wl,"무선 연결 (IP)",13,True,_DS_ACC).grid(row=1,column=0,columnspan=2,sticky="w",pady=(0,3))
+        self.iptext=_ds_tk.StringVar(value="")
+        self.ipentry=_ds_ttk.Entry(wl,textvariable=self.iptext,width=14,font=_ui_font(13),style="SS.TEntry")
+        self.ipentry.grid(row=2,column=0,sticky="ew");self.ipentry.bind("<Return>",lambda e:self.ip_connect())
+        self.ipbtn=_ui_button(wl,"IP로 연결",self.ip_connect,"primary",13,padx=12,pady=5)
+        self.ipbtn.grid(row=2,column=1,padx=(6,0))
+        self.ipstate=_ui_label(wl,"",12,False,_DS_NOTE,wraplength=240)
+        self.ipstate.grid(row=3,column=0,columnspan=2,sticky="ew",pady=(4,0))
+        wl.bind("<Configure>",lambda e:self.ipstate.configure(wraplength=max(120,e.width-4)))
+        self.conn.port.trace_add("write",lambda *_:self.ip_state());self.ip_state()
         right=_ui_card(body,16);right.grid(row=0,column=1,sticky="nsew",padx=(gutter//2,0))
         right.columnconfigure(0,weight=1);right.rowconfigure(1,weight=1)
         _ui_label(right,"설정",16,True).grid(row=0,column=0,sticky="w")
@@ -499,7 +571,7 @@ class _UIPrinterSet:
             if hasattr(self,"statbtn") and one:self.say("USB로 연결된 프린터를 찾아 포트를 '%s'(으)로 골랐습니다."%one)
             else:self.say("프린터를 고르고, 바꿀 설정 옆의 '적용'을 누르세요. 적용 전에 확인창이 나옵니다.")
         for w in self.rows.winfo_children():w.destroy()
-        self.vars={};self.buttons=[]
+        self.vars={};self.buttons=[];self.wired=[];self.pr_raw=None
         self.rows.columnconfigure(1,weight=1)
         if not dev["items"]:
             _ui_label(self.rows,"이 프린터는 여기서 바꿀 설정이 없습니다.",13,False,_DS_NOTE,bg=_UI_WHITE).grid(row=0,column=0,columnspan=3,sticky="w")
@@ -512,28 +584,31 @@ class _UIPrinterSet:
             items=["read"]+list(items)+["whole"]
         for r,it in enumerate(items):
             if it=="read":
-                b=_ui_button(self.rows,"현재 설정 읽기",self.pr_read,"soft",12,padx=8,pady=2)
+                b=_ui_button(self.rows,"현재 설정 읽기",self.pr_read,"soft",13,padx=8,pady=4)
                 b.grid(row=r,column=0,columnspan=3,sticky="ew",pady=(0,8));self.buttons.append(b)
                 continue
             if it=="whole":
-                b=_ui_button(self.rows,"설정 한 번에 저장",self.pr_apply,"primary",12,padx=8,pady=2)
+                b=_ui_button(self.rows,"설정 한 번에 저장",self.pr_apply,"primary",13,padx=8,pady=5)
                 b.grid(row=r,column=0,columnspan=3,sticky="ew",pady=(10,2));self.buttons.append(b)
-                b=_ui_button(self.rows,"설정 초기화 (공장 값)",lambda:self.pr_apply(reset=True),"stop",12,padx=8,pady=2)
+                b=_ui_button(self.rows,"설정 초기화 (공장 값)",lambda:self.pr_apply(reset=True),"danger",13,padx=8,pady=4)
                 b.grid(row=r+1,column=0,columnspan=3,sticky="ew",pady=(4,2));self.buttons.append(b)
                 continue
             if it is None:
-                b=_ui_button(self.rows,"딥스위치 설정 한 번에 적용",self.apply_dip,"primary",12,padx=8,pady=2)
+                b=_ui_button(self.rows,"딥스위치 설정 한 번에 적용",self.apply_dip,"primary",13,padx=8,pady=5)
                 b.grid(row=r,column=0,columnspan=3,sticky="ew",pady=(4,10));self.buttons.append(b)
                 continue
-            _ui_label(self.rows,it["label"],13,True,bg=_UI_WHITE).grid(row=r,column=0,sticky="w",padx=(0,8),pady=1 if _UI_SHORT else 2)
+            row=[_ui_label(self.rows,it["label"],13,True,bg=_UI_WHITE)]
+            row[0].grid(row=r,column=0,sticky="w",padx=(0,8),pady=1 if _UI_SHORT else 2)
+            if _ps_wired(it):self.wired.append(row)
             v=_ds_tk.StringVar(value=it["choices"][it.get("default",0)][0]);self.vars[it["key"]]=v
-            _ui_combo(self.rows,[c for c,_ in it["choices"]],textvariable=v,width=12).grid(row=r,column=1,sticky="ew",pady=1)
+            row.append(_ui_combo(self.rows,[c for c,_ in it["choices"]],textvariable=v,width=12));row[1].grid(row=r,column=1,sticky="ew",pady=2)
             if "dip" in it or it.get("dipbaud") or dev.get("whole"):continue   # CPP3000 DIP rows / PR-200 go out together
-            b=_ui_button(self.rows,"적용",lambda it=it:self.apply(it),"soft",12,padx=8,pady=1)
-            b.grid(row=r,column=2,padx=(6,0),pady=1);self.buttons.append(b)
+            b=_ui_button(self.rows,"적용",lambda it=it:self.apply(it),"soft",13,padx=16,pady=4)
+            b.grid(row=r,column=2,padx=(8,0),pady=2);self.buttons.append(b);row.append(b)
         for w in self.rows.winfo_children():
             w.bind("<MouseWheel>",self.wheel,add="+");w.bind("<Button-4>",self.wheel,add="+");w.bind("<Button-5>",self.wheel,add="+")
         self.canvas.yview_moveto(0)
+        self.ip_state()
         self.update_buttons()
     def pick(self,it):
         names=[c for c,_ in it["choices"]]
@@ -544,12 +619,42 @@ class _UIPrinterSet:
         for b in self.buttons:b.configure(state="disabled" if busy else "normal")
         if hasattr(self,"statbtn"):
             port=self.conn.port.get()
-            readable=not _pi_is_usb(port) or _pi_is_ip(port)
+            readable=_pi_can_read(port)
             self.statbtn.configure(state="normal" if readable and not busy else "disabled")
         if hasattr(self,"netbtn"):self.netbtn.configure(state="disabled" if busy else "normal")
+        if hasattr(self,"ipbtn"):self.ipbtn.configure(state="disabled" if busy else "normal")
         self.devices.configure(state="disabled" if busy else "readonly")
         self.conn.changed()
-    def say(self,text,bad=False):self.status.configure(text=text,fg=_UI_WARN if bad else _DS_NOTE)
+    def ip_state(self):
+        port=self.conn.port.get()
+        wired=getattr(self,"wired",[])
+        for w in [w for row in wired for w in row]:              # hidden, not rebuilt: the values chosen stay
+            if _pi_is_ip(port):w.grid_remove()
+            else:w.grid()
+        if _pi_is_ip(port):self.ipstate.configure(text="무선 사용 중  "+port[len(_PI_IP_TAG):]+("\n케이블용 설정은 숨겼습니다." if wired else "")+
+                                                  "\n끊으려면 위 포트에서 USB나 COM을 고르세요.",fg=_DS_ACC)
+        else:self.ipstate.configure(text="연결하면 오른쪽 설정을 케이블 없이 보냅니다.",fg=_DS_NOTE)
+    def ip_connect(self):
+        text=self.iptext.get().strip()
+        host,_,num=text.partition(":")
+        try:
+            if not text:raise ValueError("프린터 IP를 넣어 주세요. 예: 192.168.0.192")
+            if num and not num.isdigit():raise ValueError("포트 번호가 올바르지 않습니다. 예: 192.168.0.192:9100")
+            ip,port=_pi_ip_parse(text)
+        except ValueError as ex:self.say(str(ex),True);return
+        def done(error):
+            if error:
+                self.say("%s:%d에 연결하지 못했습니다. 프린터 전원과, 이 PC가 프린터와 같은 네트워크인지 확인해 주세요. 포트는 바꾸지 않았습니다."%(ip,port),True);return
+            root=self.root;found=list(getattr(root,"found_printers",[]) or [])
+            if (ip,port) not in found:found.insert(0,(ip,port))
+            root.found_printers=found
+            conn=self.conn;conn.refresh();name=_pi_ip_name(ip,port)
+            conn.port.set(name);conn.last_port=name;conn.changed();self.update_buttons()
+            self.say("%s:%d에 무선으로 연결했습니다. 이제 오른쪽 설정이 무선으로 전송됩니다."%(ip,port))
+        self.run("%s:%d에 연결하는 중입니다…"%(ip,port),lambda stop:_ps_ip_check(ip,port),done)
+    def say(self,text,bad=False):
+        self.status.configure(text=text,fg=_UI_WARN if bad else _DS_NOTE)
+        if getattr(self,"netwin",None) is not None:self.netwin.show(text,bad)      # progress and errors belong in the open settings window too
     def run(self,what,fn,done):
         r=self.root
         if getattr(r,"is_testing",False) or self.job or self.logo.job:
@@ -579,10 +684,11 @@ class _UIPrinterSet:
         if not net:return
         if self.netwin is not None:self.netwin.close()
         self.netwin=_SWNetDialog(self,net)
+        if net!="bt":self.netwin.free_find(True)               # after netwin is set: its progress shows in that window
     def check_status(self):
         port,baud,usb=self.conn.get()
-        if _pi_is_usb(port) and not _pi_is_ip(port):
-            self.say("상태 확인은 COM이나 IP 연결에서만 됩니다. USB·드라이버로는 프린터 응답을 읽지 못합니다.",True);return
+        if not _pi_can_read(port):
+            self.say("드라이버로는 프린터 응답을 읽지 못합니다. 포트에서 USB 프린터나 COM·IP를 골라 주세요.",True);return
         flow=_ps_flow(_PS_DEVICES[self.key()])
         def done(v):
             text=_ps_ep_status_text(*v)
@@ -607,7 +713,7 @@ class _UIPrinterSet:
         def done(v):
             msg="%s을(를) %s(으)로 보냈습니다."%(it["label"],choice)
             if it.get("baud") and not _pi_is_usb(port):
-                self.conn.baud.set(choice.split()[0]);msg+=" 이제 %s bps로 연결합니다. 안 되면 프린터를 껐다 켠 뒤 '찾기'를 눌러 주세요."%choice.split()[0]
+                self.conn.baud.set(choice.split()[0]);msg+=" 이제 %s bps로 연결합니다. 안 되면 프린터를 껐다 켠 뒤 '속도 찾기'를 눌러 주세요."%choice.split()[0]
             else:msg+=" 셀프 테스트나 시험 출력으로 바뀌었는지 확인해 주세요."
             if it.get("flowset"):
                 _PS_EP_FLOW[0]="xon" if choice.startswith("XON") else "dtr";_ps_flow_save(_PS_EP_FLOW[0])
@@ -619,13 +725,13 @@ class _UIPrinterSet:
                  lambda stop,flow=_ps_flow(dev):_pi_send(port,baud,payload,usb,dev.get("pause",0.3),flow),done)
     def pr_read(self):
         port,baud,usb=self.conn.get()
-        if _pi_is_usb(port) and not _pi_is_ip(port):
-            self.say("현재 설정 읽기는 COM이나 IP 연결에서만 됩니다. USB·드라이버로는 프린터 응답을 읽지 못합니다.",True);return
+        if not _pi_can_read(port):
+            self.say("드라이버로는 프린터 응답을 읽지 못합니다. 포트에서 USB 프린터나 COM·IP를 골라 주세요.",True);return
         dev=_PS_DEVICES[self.key()]
         def done(got):
             if len(got)<10:
                 self.say("프린터가 설정 값에 답하지 않았습니다. PR-200인지, 포트·속도(기본 9600)를 확인해 주세요.",True);return
-            self.pr_count=10 if len(got)==10 else 11
+            self.pr_count=10 if len(got)==10 else 11;self.pr_raw=bytes(got)
             bad=[]
             for it,val in zip(dev["items"],got):
                 names=[c for c,v in it["choices"] if v==val]
@@ -633,28 +739,46 @@ class _UIPrinterSet:
                 else:bad.append(it["label"])
             self.say("PR-200 설정 값 %d개를 읽었습니다%s."%(self.pr_count," (하단 여백이 없는 펌웨어)" if self.pr_count==10 else "")+
                      (" 알 수 없는 값: "+", ".join(bad) if bad else ""),bool(bad))
-        self.run("PR-200 설정 값을 읽는 중입니다…",lambda stop:_ps_pr_read(port,baud,usb),done)
+        self.run("PR-200 설정 값을 읽는 중입니다…",lambda stop:_ps_pr_read_wait(port,baud,usb),done)
     def pr_apply(self,reset=False):
         dev=_PS_DEVICES[self.key()]
         count=getattr(self,"pr_count",None) or 11
+        wireless=_pi_is_ip(self.conn.port.get())
         if reset:
             values=[6,0,3,0,0,2,0,0,0,0,1]
             lines=["· 모든 설정을 공장 값으로 되돌립니다: 농도 6단계, USB 프린터, 9600 bps, 돈통·멜로디·알람 끄기, 음량 2, 100%, 하단 여백 5mm"]
         else:
             values=[it["choices"][self.pick(it)][1] for it in dev["items"]]
             lines=["· %s → %s"%(it["label"],it["choices"][self.pick(it)][0]) for it in dev["items"][:count]]
+            if wireless:                                       # the hidden ones go back exactly as they were read
+                if self.pr_raw is None:
+                    self.say("무선에서는 먼저 '현재 설정 읽기'를 눌러 주세요. 숨긴 통신 속도·USB 모드를 읽은 값 그대로 보내기 위해서입니다.",True);return
+                for k,it in enumerate(dev["items"][:count]):
+                    if _ps_wired(it):values[k]=self.pr_raw[k];lines[k]="· %s → 그대로"%it["label"]
         if getattr(self,"pr_count",None) is None:
             lines.append("· 현재 설정을 읽지 않았습니다. 화면에 보이는 값이 모두 저장됩니다.")
         payload=_ps_pr_payload(values,count)
-        newbaud={3:"9600",4:"19200",5:"38400",6:"57600",7:"115200"}[values[2]]
-        lines.append("· 통신 속도가 지금과 다르면 지금 속도로는 연결이 끊깁니다(새 속도 %s bps)."%newbaud)
+        newbaud={3:"9600",4:"19200",5:"38400",6:"57600",7:"115200"}.get(values[2],"?")
+        if not wireless:lines.append("· 통신 속도가 지금과 다르면 지금 속도로는 연결이 끊깁니다(새 속도 %s bps)."%newbaud)
         lines.append("· 보내는 명령: "+_ps_hex(payload))
         if not self.confirm("PR-200 설정 초기화" if reset else "PR-200 설정 저장",lines):return
         port,baud,usb=self.conn.get()
+        # read back where the same connection still answers: not a driver, not after a new COM speed or virtual COM mode
+        check=_pi_can_read(port) and (_pi_is_usb(port) or newbaud==str(baud)) and not (values[1]==1 and str(port).startswith(_PI_USB_TAG))
         def done(v):
             if not _pi_is_usb(port):self.conn.baud.set(newbaud)
-            self.say("PR-200 %s을(를) 보냈습니다. 부저가 울리면 반영된 것이고, 셀프 테스트로 확인해 주세요. 통신 속도는 %s bps입니다."%("초기화" if reset else "설정",newbaud))
-        self.run("PR-200 설정을 보내는 중입니다…",lambda stop:_pi_send(port,baud,payload,usb,0.3),done)
+            if v is not None and len(v)>=10:
+                bad=[it["label"] for it,a,b in zip(dev["items"],v,values) if a!=b]
+                if bad:self.say("보냈지만 프린터에서 바뀌지 않은 값이 있습니다: "+", ".join(bad),True)
+                else:
+                    self.pr_count=10 if len(v)==10 else 11;self.pr_raw=bytes(v)
+                    for it,a in zip(dev["items"],v):
+                        for c,x in it["choices"]:
+                            if x==a:self.vars[it["key"]].set(c)
+                    self.say("PR-200 %s했습니다. 프린터에서 다시 읽어 확인했습니다."%("설정을 초기화" if reset else "설정을 저장"))
+                return
+            self.say("PR-200 %s을(를) 보냈습니다. 부저가 울리면 반영된 것이고, 셀프 테스트로 확인해 주세요.%s"%("초기화" if reset else "설정","" if wireless else " 통신 속도는 %s bps입니다."%newbaud))
+        self.run("PR-200 설정을 보내고 확인하는 중입니다… (약 6초)" if check else "PR-200 설정을 보내는 중입니다…",lambda stop:_ps_pr_save(port,baud,payload,usb,values if check else None),done)
     def apply_dip(self):
         dev=_PS_DEVICES["CPP3000"]
         picks={it["key"]:self.pick(it) for it in dev["items"] if "dip" in it or it.get("dipbaud")}

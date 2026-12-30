@@ -18,7 +18,7 @@ class _UIDevice:
         _ui_button(bar,"전체 화면 터치 테스트",self.start,"primary").pack(side="right")
         self.refresh=_ui_button(bar,"다시 검색",self.scan)
         self.refresh.pack(side="right",padx=8)
-        self.cp=_ui_button(bar,"PC 정보 복사",self.copy,"plain",13,padx=4)
+        self.cp=_ui_button(bar,"PC 정보 복사",self.copy,"soft")
         self.cp.pack(side="right")
         p=self.page
         p.rowconfigure(3,weight=1)
@@ -38,7 +38,7 @@ class _UIDevice:
         for i,name in enumerate(_DI_MODES):
             f=_ui_frame(nav)
             f.pack(side="left",padx=(0,4))
-            b=_ui_button(f,name,lambda i=i:self.setmode(i),"plain",14,padx=10,pady=4)
+            b=_ui_button(f,name,lambda i=i:self.setmode(i),"plain",14,padx=12,pady=6)
             line=_ui_frame(f,_UI_BG,height=3)
             line.pack(side="bottom",fill="x")
             b.pack()
@@ -46,7 +46,7 @@ class _UIDevice:
         self.count=_ui_label(nav,"",13,False,_DS_NOTE)
         self.count.pack(side="right")
         # v10: some disk values need administrator rights; offered only on the 디스크 view when they are missing.
-        self.adminbtn=_ui_button(nav,"관리자 권한으로 열기",self.elevate,"plain",12,padx=4,pady=1)
+        self.adminbtn=_ui_button(nav,"관리자 권한으로 열기",self.elevate,"soft",12,padx=8,pady=3)
         box=_ui_frame(p,"white")
         box.grid(row=3,column=0,sticky="nsew")
         box.columnconfigure(0,weight=1)
@@ -89,7 +89,7 @@ class _UIDevice:
         foot.grid(row=5,column=0,sticky="ew",pady=(6,0))
         self.verinfo=_ui_label(foot,"",13,True,_DS_INK)
         self.verinfo.pack(side="right")
-        self.upbtn=_ui_button(foot,"다시 확인",lambda:self.updater and self.updater.start(True),"plain",12,pady=1,padx=4)
+        self.upbtn=_ui_button(foot,"다시 확인",lambda:self.updater and self.updater.start(True),"soft",12,pady=2,padx=8)
         self.upbtn.pack(side="left")
         self.datainfo=_ui_label(foot,"",12,False,_DS_NOTE,width=1)
         self.datainfo.pack(side="left",fill="x",expand=True,padx=(4,10))

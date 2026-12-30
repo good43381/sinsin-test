@@ -67,6 +67,25 @@ class WiFi(unittest.TestCase):
         self.assertEqual(new[0x101:0x105],b"238C")
         self.assertEqual(new[:0x0E],b[:0x0E]);self.assertEqual(new[0x105:],b[0x105:]);self.assertEqual(new[0x52:0x54],b"01")
         f=ctx["_sw_frame"](b"00000",new);self.assertEqual(f[:10],b"\x1b[\x0200000\r\n");self.assertEqual(len(f),1026)
+    def test_empty_password_keeps_the_stored_one(self):
+        B=ctx["_sw_wifi_build"];a=bytearray(B(block(),3,ssid="StoreAP",mode="1",enc="3",key="secret123"));a[0xBF:0xC1]=b"21";a=bytes(a)   # as a real one reports it
+        new=B(a,3,ssid="StoreAP",mode="1",enc="3",key="",dhcp=False,ip="192.168.0.191")
+        self.assertEqual(new[0xBF:0x101],a[0xBF:0x101]);self.assertEqual(new[0x31:0x39],b"C0A800BF")
+        for kw in (dict(ssid="Other",mode="1"),dict(ssid="StoreAP",mode="2")):
+            with self.assertRaisesRegex(ValueError,"비밀번호도"):B(a,3,enc="3",key="",**kw)
+        with self.assertRaises(ValueError):B(block(),3,enc="3",key="")                   # there was none
+    def test_save_waits_then_reads_once(self):
+        a=ctx["_sw_wifi_build"](block(),3,ssid="AP",mode="1",enc="3",key="secret123",dhcp=False,ip="192.168.0.191",port=9100);log=[]
+        real={k:ctx[k] for k in ("_sw_wifi_write","_sw_wifi_read","_ps_ip_check")};self.addCleanup(lambda:ctx.update(real))
+        class Stop:wait=staticmethod(lambda s:log.append(s))
+        ctx.update(_sw_wifi_write=lambda *x:log.append("write"),_sw_wifi_read=lambda *x:(log.append("read"),(3,a))[1],_ps_ip_check=lambda *x:log.append(x))
+        save=ctx["_sw_wifi_save"]
+        self.assertEqual(save("USB: x",0,a,None,Stop),(a,""));self.assertEqual(log,["write",30.0,"read",("192.168.0.191",9100)])
+        self.assertEqual(save("IP: 1.2.3.4:9100",0,a,None,Stop),(None,None))
+        def bad(*x):raise ValueError("8")
+        ctx["_sw_wifi_read"]=bad;self.assertEqual(save("USB: x",0,a,None,Stop),(None,None))
+        low=bytes(a).replace(b"C0A800BF",b"c0a800bf");self.assertEqual(ctx["_sw_wifi_diff"](a,low),[])
+        self.assertEqual(ctx["_sw_wifi_diff"](a,block()),["SSID","모드","보안","IP 받기","IP 주소"])
     def test_build_rules(self):
         B=ctx["_sw_wifi_build"];b=block()
         self.assertEqual(B(b,3,mode="2",enc="3",key="12345678")[0xBF:0xC1],b"32")
@@ -86,7 +105,7 @@ class Devices(unittest.TestCase):
         self.assertEqual(D["TS400B"]["net"],"bt");self.assertEqual(D["TS400W"]["net"],"wifi")
         self.assertEqual(D["TS400B"]["items"],D["TS"]["items"])
         menu=ctx["_ps_menu"]()
-        self.assertEqual(menu[:7],["── 일반 프린터 ──","세우 SLK-TS100 · TS400","세우 SLK-TS400B (블루투스)","세우 SLK-TS400W (Wi-Fi)","CPP3000","BST PR-200","── 키오스크 프린터 ──"])
+        self.assertEqual(menu[:7],["── 일반 프린터 ──","세우 SLK-TS100 · TS400","CPP3000","── 네트워크 프린터 ──","세우 SLK-TS400B (블루투스)","세우 SLK-TS400W (Wi-Fi)","BST PR-200 (Wi-Fi·블루투스)"])
 
 class PR200(unittest.TestCase):
     def test_frames(self):
@@ -112,6 +131,30 @@ class PR200(unittest.TestCase):
         finally:ctx["_pi_open"]=real
         self.assertEqual(sent,[bytes.fromhex("1f1b11121401")]);self.assertEqual(len(got),11)
 
+class PR200Busy(unittest.TestCase):
+    """A real PR-200 (2026-12-30): the save is taken, then nothing is answered for about 6 s."""
+    def run_with(self,answers,**kw):
+        real={k:ctx[k] for k in ("_ps_pr_read","_pi_send","_pi_time")};self.addCleanup(lambda:ctx.update(real));self.sent=[];clock=[0.0]
+        class T:
+            monotonic=staticmethod(lambda:clock[0])
+            sleep=staticmethod(lambda s:clock.__setitem__(0,clock[0]+s))
+        def read(*a):
+            clock[0]+=2.5;v=answers.pop(0) if len(answers)>1 else answers[0]
+            if isinstance(v,Exception):raise v
+            return v
+        ctx.update(_ps_pr_read=read,_pi_send=lambda *a:self.sent.append(a),_pi_time=T);self.clock=clock
+    V=bytes([6,0,3,0,0,3,0,1,3,0,1]);OLD=bytes([6,0,3,0,0,4,0,1,3,0,1])
+    def test_waits_until_it_answers(self):
+        self.run_with([b"",OSError("busy"),self.OLD,self.V]);self.assertEqual(ctx["_ps_pr_save"]("USB: x",0,b"frame",None,list(self.V)),self.V)
+        self.assertEqual(len(self.sent),1)
+    def test_not_taken_or_silent(self):
+        self.run_with([self.OLD]);self.assertEqual(ctx["_ps_pr_save"]("USB: x",0,b"f",None,list(self.V)),self.OLD);self.assertLess(self.clock[0],16)
+        self.run_with([b""]);self.assertEqual(ctx["_ps_pr_read_wait"]("USB: x",0),b"");self.assertLess(self.clock[0],16)
+        self.run_with([OSError("gone")])
+        with self.assertRaises(OSError):ctx["_ps_pr_read_wait"]("USB: x",0)
+        self.assertEqual(ctx["_ps_pr_save"]("USB: x",0,b"f",None,list(self.V)),b"")
+        self.assertIsNone(ctx["_ps_pr_save"]("드라이버: x",0,b"f"))
+
 class PR200Net(unittest.TestCase):
     """PR-200 Bluetooth / Wi-Fi option (PrinterTest V5.2C commands)."""
     def test_device(self):
@@ -124,18 +167,15 @@ class PR200Net(unittest.TestCase):
         for bad in (("","",""),("","12a"),("","123456789"),("x"*21,""),("a\nb","")):
             with self.assertRaises(ValueError):f(*bad)
     def test_ip(self):
-        self.assertEqual(ctx["_pr_ip"]("ip","192.168.0.50"),bytes.fromhex("1f1b1f22 c0a80032"))
-        self.assertEqual(ctx["_pr_ip"]("mask","255.255.255.0"),bytes.fromhex("1f1b1fb0 ffffff00"))
-        self.assertEqual(ctx["_pr_ip"]("gateway","192.168.0.1"),bytes.fromhex("1f1b1fb1 c0a80001"))
         self.assertEqual(ctx["_pr_ip3"]("192.168.0.50","255.255.255.0","192.168.0.1"),bytes.fromhex("1f1b1fb2 c0a80032 ffffff00 c0a80001"))
-        with self.assertRaises(ValueError):ctx["_pr_ip"]("ip","192.168.0.256")
+        with self.assertRaises(ValueError):ctx["_pr_ip3"]("192.168.0.256","255.255.255.0","192.168.0.1")
     def test_wifi(self):
         E=ctx["_PR_ENCS"];self.assertEqual(len(E),10);self.assertEqual(E[ctx["_PR_ENC_DEFAULT"]],"WPA2_AES_PSK")
-        self.assertEqual(ctx["_pr_wifi"](6,"StoreAP","pass1234"),b"\x1f\x1b\x1f\xb3\x06StoreAP\x00pass1234\x00")
-        self.assertEqual(ctx["_pr_wifi"](0,"Open",""),b"\x1f\x1b\x1f\xb3\x00Open\x00\x00")
+        ip=("192.168.0.50","255.255.255.0","192.168.0.1")
+        self.assertTrue(ctx["_pr_wifi_all"](*ip,0,"Open","").endswith(b"\x00Open\x00\x00"))
         self.assertEqual(ctx["_pr_wifi_all"]("192.168.0.50","255.255.255.0","192.168.0.1",6,"AP","k"),
                          bytes.fromhex("1f1b1fb4 c0a80032 ffffff00 c0a80001 06")+b"AP\x00k\x00")
         for bad in ((6,"",""),(6,"AP",""),(10,"AP","k"),(0,"x"*33,"")):
-            with self.assertRaises(ValueError):ctx["_pr_wifi"](*bad)
+            with self.assertRaises(ValueError):ctx["_pr_wifi_all"](*ip,*bad)
 
 if __name__=="__main__":unittest.main()

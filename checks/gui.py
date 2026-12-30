@@ -226,7 +226,7 @@ def verify(r):
     P.custombtn.invoke();pump(r)
     cw=P.customwin
     cv=list(cw.ports.cget("values"))
-    assert cv[:4]==["── 연결된 COM 포트 ──","COM3","COM12","── 그 밖의 COM 포트 ──"] and "COM3" not in cv[4:] and len(cv)==2+1+29,cv
+    assert cv[:6]==["── 연결된 COM 포트 ──","COM3","COM12","── USB 프린터 ──","USB: 연결된 프린터 (자동)","── 그 밖의 COM 포트 ──"] and "COM3" not in cv[6:] and len(cv)==2+1+2+29,cv
     cw.port.set(cv[0]);cw.picked();assert cw.port.get()=="COM3"
     d['_pi_active_coms']=realac
     cw.port.set("COM15");cw.baud.set("115200");cw.ok();pump(r)
@@ -244,6 +244,26 @@ def verify(r):
     P.speed_buttons["지정"].invoke()
     assert pump(r,lambda:not r.is_testing and len(csent)==3,1.5) and csent[-1][0]["kind"]=="drv" and csent[-1][0]["name"]=="POS-80"
     assert "드라이버: POS-80   전송 성공" in r.result_text.get()
+    # v14: USB printers are in the port list of 포트 지정, read again when the list opens
+    conns=(app.pset.conn,app.pset.logo.conn)
+    for c in conns:c.stop_poll()                       # their 2 s look would pick the printer that is only shown to this window
+    realul=d['_pi_usb_list'];d['_pi_usb_list']=lambda:[]
+    P.custombtn.invoke();pump(r)
+    cw=P.customwin
+    cw.kind.set("port");cw.changed()
+    assert [v for v in cw.ports.cget("values") if "USB" in v]==["── USB 프린터 ──","USB: 연결된 프린터 (자동)"]      # always there
+    d['_pi_usb_list']=lambda:[("TS400W","fake")]
+    cw.load();cw.port.set("── USB 프린터 ──");cw.picked();pump(r)
+    assert cw.port.get()=="USB: TS400W"                 # the connected one is shown by its name
+    assert cw.port.get()=="USB: TS400W" and str(cw.bauds.cget("state"))=="disabled"
+    cw.win.small=r.small;grab(cw.win,"custport_usb")
+    cw.ok();pump(r)
+    assert P.custombtn.cget("text")=="포트 지정\nTS400W" and str(P.speedbox.cget("state"))=="disabled"
+    P.speed_buttons["지정"].invoke()
+    assert pump(r,lambda:not r.is_testing and len(csent)==4,1.5) and csent[-1][0]["kind"]=="usb" and csent[-1][1]==("COM10",9600,False)
+    assert "USB: TS400W   전송 성공" in r.result_text.get()
+    d['_pi_usb_list']=realul
+    for c in conns:c.schedule()
     d['_cp_send']=lambda t,payload:(_ for _ in ()).throw(OSError("fake"))
     P.speed_buttons["지정"].invoke()
     assert pump(r,lambda:not r.is_testing and "전송 실패" in r.result_text.get(),1.5)
@@ -406,25 +426,25 @@ def verify(r):
     dip=sentps[-1][2]
     assert dip[1]==bytes.fromhex("1f1b1fc015141312111077") and dip[2]==bytes.fromhex("1f1b1fa1101112131415")+bytes([0b01111101]),dip      # DIP2 off, DIP7 off, DIP8 on
     ps.device.set(d['_PS_DEVICES']["SPP-300"]["name"]);ps.device_changed();pump(r)
-    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==10
+    assert len(ps.buttons)==7 and ps.conn.baud.get()=="115200" and len(ps.devices.cget("values"))==11
     grab(r,"pset_spp")
     ps.vars["baud"].set("9600");ps.buttons[0].invoke()
     assert pump(r,lambda:ps.job is None and len(sentps)==3,1.5)
     assert sentps[-1][2][1]==b"\x1d\x28\x45\x0a\x00\x03\x0821002222" and ps.conn.baud.get()=="9600",sentps[-1]
-    # v14: the printer list has two groups; choosing a heading moves to its first printer
+    # v14: the printer list has three groups; choosing a heading moves to its first printer
     vals=list(ps.devices.cget("values"))
-    assert vals[0]=="── 일반 프린터 ──" and vals[6]=="── 키오스크 프린터 ──" and vals[4]=="CPP3000" and vals[5]=="BST PR-200" and vals[8]=="T4 · T6 (SCP-380CII)" and vals[9]=="PS20 키오스크 (EPSON EU-m30)",vals
-    assert vals[2]=="세우 SLK-TS400B (블루투스)" and vals[3]=="세우 SLK-TS400W (Wi-Fi)",vals
+    assert vals==["── 일반 프린터 ──","세우 SLK-TS100 · TS400","CPP3000","── 네트워크 프린터 ──","세우 SLK-TS400B (블루투스)","세우 SLK-TS400W (Wi-Fi)",
+                  "BST PR-200 (Wi-Fi·블루투스)","── 키오스크 프린터 ──","K1 키오스크 (빅솔론 SPP-300)","T4 · T6 (SCP-380CII)","PS20 키오스크 (EPSON EU-m30)"],vals
     # v14: TS400B — the TS settings plus 블루투스 설정 (read with a faked printer, each save asks first and sends ESC b t …)
     assert not ps.netbtn.winfo_ismapped()
-    ps.device.set(vals[2]);ps.device_changed();pump(r)
+    ps.device.set(vals[4]);ps.device_changed();pump(r)
     assert ps.key()=="TS400B" and len(ps.buttons)==8 and ps.netbtn.winfo_ismapped() and "블루투스" in ps.netbtn.cget("text") and not ps.statbtn.winfo_ismapped()
     realbt,realwf=d['_sw_bt_read'],d['_sw_wifi_read']
     d['_sw_bt_read']=lambda port,baud,usb=None,ask=None:dict(name="SEWOO_BT",addr="00:11:22:33:44:55",disc="on",ble="SW_BLE",disc_on=False)
     ps.netbtn.invoke();pump(r)
     nw=ps.netwin
     nw.bt_read();assert pump(r,lambda:ps.job is None and nw.vars["name"].get()=="SEWOO_BT",1.5)
-    assert "00:11:22:33:44:55" in nw.addr.cget("text") and nw.vars["disc"].get()=="끄기" and nw.vars["ble"].get()=="SW_BLE"
+    assert "00:11:22:33:44:55" in nw.info.cget("text") and nw.vars["disc"].get()=="끄기" and nw.vars["ble"].get()=="SW_BLE"
     nw.vars["name"].set("가게1");nw.bt_name();pump(r);assert "영문" in nw.msg.cget("text")
     n0=len(sentps)
     nw.vars["name"].set("POS-01");nw.bt_name()
@@ -436,38 +456,131 @@ def verify(r):
     nw.win.small=r.small;grab(nw.win,"pset_bt")
     nw.close();pump(r)
     # v14: TS400W — read the Wi-Fi block, change SSID / password / fixed IP, the block goes back with only those changed
-    ps.device.set(vals[3]);ps.device_changed();pump(r)
+    ps.device.set(vals[5]);ps.device_changed();pump(r)
     assert ps.key()=="TS400W" and "Wi-Fi" in ps.netbtn.cget("text")
     blk=bytearray(b" "*1013);blk[2:14]=b"0011223344AA";blk[0x0E:0x17]=b"SW_1234\r\n";blk[0x30]=0x31;blk[0x31:0x51]=b"C0A86401FFFFFF00C0A8640108080808"
     blk[0x51]=0x32;blk[0x52:0x54]=b"01";blk[0x54]=0x30;blk[0xC1:0x101]=bytes(64);blk[0x101:0x105]=b"238C";blk=bytes(blk)
     d['_sw_wifi_read']=lambda port,baud,usb=None,ask=None:(3,blk)
     wrote=[]
-    realww=d['_sw_wifi_write'];d['_sw_wifi_write']=lambda port,baud,block,usb=None:(wrote.append(block),True)[1]
-    ps.netbtn.invoke();pump(r)
-    nw=ps.netwin
+    # a save: the module restarts, then the block is read back and its IP is tried
+    def _wr(port,baud,block,usb=None):wrote.append(block);d['_sw_wifi_read']=lambda *a,**k:(3,took(block));return True
+    took=lambda b:b
+    realww=d['_sw_wifi_write'];d['_sw_wifi_write']=_wr;realrs,d['_SW_RESTART']=d['_SW_RESTART'],0.05
+    realc0=d['_ps_ip_check'];d['_ps_ip_check']=lambda ip,port:None
+    # the same as the PR-200 window: a free IP is looked for on opening and goes in; the printer's buttons are not blocked meanwhile
+    realfree=d['_sw_free_ips'];lan=lambda *used:(lambda:realfree([("LAN","10.0.7.5","10.0.7.1")],lambda ip:ip.endswith(used)))
+    d['_sw_free_ips']=lan(".190");ps.netbtn.invoke()
+    nw=ps.netwin;four=lambda:[nw.vars[k].get() for k in ("dhcp","ip","mask","gateway")];fixed=["직접 입력","10.0.7.191","255.255.255.0","10.0.7.1"]
+    assert "신호를 보내는" in nw.msg.cget("text") and ps.job is None and str(nw.freebtn.cget("state"))=="disabled"
+    assert pump(r,lambda:nw.finding is None,1.5) and four()==fixed and "정보 읽기" in nw.msg.cget("text") and str(nw.freebtn.cget("state"))=="normal",four()
+    # DHCP is read: the free one stays the default, what the printer has now is shown above; an own fixed address and one reached over IP stay
+    dh=bytearray(blk);dh[0x51]=0x31;dh[0x31:0x39]=b"0A000709"
+    def readas(block,first=True):
+        d['_sw_wifi_read']=lambda port,baud,usb=None,ask=None:(3,bytes(block))
+        if first:nw.block=None
+        nw.wifi_read();assert pump(r,lambda:ps.job is None and nw.block==bytes(block),1.5);pump(r);return four()
+    seen=d['_sw_wifi_parse'];d['_sw_wifi_parse']=lambda b:dict(seen(b),dhcp=True)
+    assert readas(dh)==fixed and "IP 자동" in nw.info.cget("text") and "채웠습니다" in nw.msg.cget("text")
+    assert readas(dh,False)[0].startswith("자동")                      # read again (after a save): the printer's own values
+    ps.conn.port.set("IP: 10.0.7.9:9100");assert readas(dh)[0].startswith("자동");ps.conn.port.set("COM1")
+    d['_sw_wifi_parse']=lambda b:dict(seen(b),dhcp=False)
+    assert readas(dh)[1]=="10.0.7.9";nw.vars["free"].set("10.0.7.195");nw.free.event_generate("<<ComboboxSelected>>");pump(r)
+    assert readas(dh)[1]=="10.0.7.195";nw.picked=""                        # picked by hand before reading: kept
+    d['_sw_wifi_parse']=seen
+    # the read ends before the search does
+    nw.close();hold=threading.Event();d['_sw_free_ips']=lambda:(hold.wait(5),lan(".190")())[1]
+    ps.netbtn.invoke();nw=ps.netwin;d['_sw_wifi_parse']=lambda b:dict(seen(b),dhcp=True)
+    assert readas(dh)[0].startswith("자동") and nw.finding;hold.set();assert pump(r,lambda:nw.finding is None,1.5) and four()==fixed
+    d['_sw_wifi_parse']=seen;nw.close()
+    d['_sw_wifi_read']=lambda port,baud,usb=None,ask=None:(3,blk);d['_sw_free_ips']=lan(".190")
+    ps.netbtn.invoke();nw=ps.netwin;assert pump(r,lambda:nw.finding is None,1.5)
     nw.wifi_save();pump(r);assert "먼저" in nw.msg.cget("text") and not wrote
+    def _dead(port,baud,usb=None,ask=None):raise ValueError("답 없음")
+    d['_sw_wifi_read'],_ok=_dead,d['_sw_wifi_read']
+    nw.wifi_read();assert "읽는 중" in nw.msg.cget("text");assert pump(r,lambda:ps.job is None and "답 없음" in nw.msg.cget("text"),1.5)   # seen in this window
+    d['_sw_wifi_read']=_ok
     nw.wifi_read();assert pump(r,lambda:ps.job is None and nw.block is not None,1.5)
     assert nw.vars["ssid"].get()=="SW_1234" and nw.vars["ip"].get()=="192.168.100.1" and "SoftAP" in nw.vars["mode"].get() and "INC" in nw.info.cget("text")
-    nw.vars["ssid"].set("StoreAP");nw.vars["mode"].set(d['_SW_MODES']["1"]);nw.vars["enc"].set(d['_SW_ENCS']["3"]);nw.vars["key"].set("secret123")
-    nw.vars["dhcp"].set("직접 입력");nw.vars["ip"].set("192.168.0.50");nw.vars["gateway"].set("192.168.0.1")
+    # an access point of its own keeps its address; choosing the router mode brings the free one
+    nw.vars["mode"].set(d['_SW_MODES']["1"]);nw.fields["mode"].event_generate("<<ComboboxSelected>>");pump(r);assert four()==fixed,four()
+    nw.vars["ssid"].set("StoreAP");nw.vars["dhcp"].set("자동 (DHCP)");nw.vars["enc"].set(d['_SW_ENCS']["3"]);nw.vars["key"].set("secret123")
+    assert str(nw.fields["mask"].cget("state"))=="disabled";nw.vars["dhcp"].set("직접 입력");assert str(nw.fields["mask"].cget("state"))=="normal"
+    nw.vars["ip"].set("192.168.0.50");nw.vars["gateway"].set("192.168.0.1")
     nw.wifi_save()
     assert pump(r,lambda:ps.job is None and len(wrote)==1,1.5)
     w0=wrote[0]
     assert w0[0x0E:0x17]==b"StoreAP\r\n" and w0[0x51:0x52]==b"1" and w0[0x54:0x55]==b"3" and w0[0xBF:0xC1]==b"52" and w0[0x31:0x39]==b"C0A80032",w0[:0x60]
-    assert "확인창" not in nw.msg.cget("text") and "20초" in nw.msg.cget("text")
-    # "이 IP로 연결": the port becomes the IP that was read / typed, and the list keeps it
-    assert str(nw.ipbtn.cget("state"))=="normal"
-    nw.vars["ip"].set("300.1.1.1");nw.wifi_connect();pump(r);assert "확인해" in nw.msg.cget("text") and ps.conn.port.get()=="COM1"
-    nw.vars["ip"].set("192.168.0.50")
-    nw.wifi_connect();pump(r)
-    assert ps.conn.port.get()=="IP: 192.168.0.50:9100" and "IP: 192.168.0.50:9100" in list(ps.conn.ports.cget("values")),ps.conn.port.get()
-    assert "바꿨습니다" in nw.msg.cget("text") and "IP: 192.168.0.50:9100" in nw.head.cget("text")
+    assert "IP 192.168.0.50 " in nw.info.cget("text") and "다시 읽어 확인" in nw.msg.cget("text") and "192.168.0.50로 연결도" in nw.msg.cget("text"),nw.msg.cget("text")
+    # the password field may stay empty for the same network; a value the printer did not take and a silent IP are named
+    assert nw.vars["key"].get()=="";nw.vars["ip"].set("192.168.0.51");took=lambda b:w0;nw.wifi_save()
+    assert pump(r,lambda:ps.job is None and len(wrote)==2,1.5) and wrote[1][0xC1:0x101]==w0[0xC1:0x101] and "IP 주소" in nw.msg.cget("text"),nw.msg.cget("text")
+    took=lambda b:b;d['_ps_ip_check']=lambda ip,port:"timed out";nw.vars["ip"].set("192.168.0.50");nw.wifi_save()
+    assert pump(r,lambda:ps.job is None and len(wrote)==3,1.5) and "아직 연결되지" in nw.msg.cget("text"),nw.msg.cget("text")
+    nw.vars["ssid"].set("Other");nw.wifi_save();pump(r);assert "비밀번호도" in nw.msg.cget("text") and len(wrote)==3
+    nw.vars["ssid"].set("StoreAP");d['_ps_ip_check']=realc0
+    # 사용 가능한 IP 찾기, under the IP address: only free ones are listed, the chosen one becomes a fixed IP
+    assert nw.fields["ip"].winfo_rooty()<nw.freebtn.winfo_rooty()<nw.fields["gateway"].winfo_rooty() and str(nw.free.cget("state"))=="readonly"
+    d['_sw_free_ips']=lambda:realfree([("LAN","10.0.7.5","10.0.7.1")],lambda ip:not ip.endswith((".191",".200")))
+    nw.vars["dhcp"].set("자동 (DHCP)");nw.freebtn.invoke();assert pump(r,lambda:nw.finding is None and "2개" in nw.msg.cget("text"),1.5),nw.msg.cget("text")
+    assert list(nw.free.cget("values"))==["10.0.7.191","10.0.7.200"] and nw.vars["ip"].get()=="192.168.0.50"
+    nw.vars["free"].set("10.0.7.191");nw.free.event_generate("<<ComboboxSelected>>");pump(r)
+    assert [nw.vars[k].get() for k in ("dhcp","ip","mask","gateway")]==["직접 입력","10.0.7.191","255.255.255.0","10.0.7.1"] and "10.0.7.191:" in nw.iptest.cget("text")
+    d['_sw_free_ips']=lambda:realfree([("LAN","10.0.7.5","10.0.7.1")],lambda ip:True)
+    nw.freebtn.invoke();assert pump(r,lambda:nw.finding is None and "모두 사용 중" in nw.msg.cget("text"),1.5) and str(nw.free.cget("state"))=="disabled"
+    d['_sw_free_ips']=realfree;nw.vars["ip"].set("192.168.0.50")
+    # "이 IP로 시험 인쇄" (the last row): goes to the IP in the window, the chosen port stays
+    assert nw.iptest.winfo_rooty()>max(b.winfo_rooty() for b in nw.acts.winfo_children()) and "192.168.0.50:9100" in nw.iptest.cget("text")
+    assert nw.win.winfo_height()<=r.winfo_height(),(nw.win.winfo_height(),r.winfo_height())
+    iptests=[];realipt=d['_sw_ip_test'];d['_sw_ip_test']=lambda ip,port:iptests.append((ip,port))
+    nw.vars["ip"].set("");nw.iptest.invoke();pump(r);assert "비어" in nw.msg.cget("text") and not iptests
+    nw.vars["ip"].set("192.168.0.50");nw.vars["port"].set("9x");nw.iptest.invoke();pump(r);assert "숫자" in nw.msg.cget("text") and not iptests
+    nw.vars["port"].set("9100");nw.iptest.invoke()
+    assert pump(r,lambda:ps.job is None and "보냈습니다" in nw.msg.cget("text"),1.5) and iptests==[("192.168.0.50",9100)] and ps.conn.port.get()=="COM1"
+    d['_sw_ip_test']=lambda ip,port:"timed out"
+    nw.iptest.invoke();assert pump(r,lambda:ps.job is None and "연결하지 못했습니다" in nw.msg.cget("text"),1.5) and "공유기" in nw.msg.cget("text")
+    d['_sw_ip_test']=realipt
+    # the window has no connect button any more; its IP waits in 무선 연결 (IP) on 프린터 세팅
+    assert not [b for b in nw.acts.winfo_children() if "연결" in b.cget("text")] and ps.iptext.get()=="192.168.0.50"
     nw.win.small=r.small;grab(nw.win,"pset_wifi")
+    ps.conn.port.set("IP: 192.168.0.50:9100");assert "읽고" in nw.hint.cget("text");nw.block=None;nw.vars["ssid"].set("")
+    d['_sw_wifi_read']=lambda port,baud,usb=None,ask=None:(3,blk) if port.startswith("IP: ") else 1/0
+    nw.readbtn.invoke();assert pump(r,lambda:ps.job is None and nw.vars["ssid"].get()=="SW_1234",1.5)
+    nw.vars["dhcp"].set("자동 (DHCP)");n1=len(wrote);nw.wifi_save();assert "끊깁니다" in asked[-1][1]
+    assert pump(r,lambda:ps.job is None and len(wrote)==n1+1 and "다시 연결" in nw.msg.cget("text"),1.5)
+    ps.conn.port.set("드라이버: X");nw.wifi_read();pump(r);assert "드라이버" in nw.msg.cget("text")
+    ps.conn.port.set("COM1");ps.iptext.set("192.168.0.50")
     nw.close();pump(r)
-    d['_sw_bt_read'],d['_sw_wifi_read'],d['_sw_wifi_write']=realbt,realwf,realww
+    # 무선 연결 (IP): the port changes only after the printer took the connection, then a setting goes to that IP
+    realck=d['_ps_ip_check'];assert ps.ipbtn.winfo_ismapped() and ps.ipstate.winfo_rooty()+ps.ipstate.winfo_height()<=ps.status.winfo_rooty()
+    ps.iptext.set("300.1.1.1");ps.ipbtn.invoke();pump(r);assert "올바르지" in ps.status.cget("text") and ps.conn.port.get()=="COM1"
+    ps.iptext.set("192.168.0.50");d['_ps_ip_check']=lambda ip,port:"timed out"
+    ps.ipbtn.invoke();assert pump(r,lambda:ps.job is None and "못했습니다" in ps.status.cget("text"),1.5) and ps.conn.port.get()=="COM1"
+    d['_ps_ip_check']=lambda ip,port:None
+    ps.ipbtn.invoke();assert pump(r,lambda:ps.job is None and "무선으로 연결했습니다" in ps.status.cget("text"),1.5)
+    assert ps.conn.port.get()=="IP: 192.168.0.50:9100" and "IP: 192.168.0.50:9100" in list(ps.conn.ports.cget("values")) and "무선 사용 중" in ps.ipstate.cget("text")
+    n0=len(sentps);ps.buttons[1].invoke()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+1,1.5) and sentps[-1][0]=="IP: 192.168.0.50:9100",sentps[-1]
+    # only what can be set over the network is shown; the rest comes back with its value when a cable is chosen
+    shown=lambda:[w.cget("text") for w in ps.rows.winfo_children() if isinstance(w,tk.Label) and w.winfo_ismapped()]
+    pump(r);assert "통신 속도" not in shown() and "USB 모드" not in shown() and "인쇄 농도" in shown(),shown()
+    grab(r,"pset_wireless");ps.vars["baud"].set("38400");ps.conn.port.set("COM1");pump(r)
+    assert "통신 속도" in shown() and "USB 모드" in shown() and ps.vars["baud"].get()=="38400"
+    ps.conn.port.set("IP: 192.168.0.50:9100")
+    ps.device.set("CPP3000");ps.device_changed();pump(r);assert "통신 속도" in shown() and "USB 모드" not in shown(),shown()
+    ps.device.set(d['_PS_DEVICES']["EU-m30"]["name"]);ps.device_changed();pump(r);assert "핸드셰이크" not in shown() and "용지 폭" in shown(),shown()
+    # PR-200 sends everything in one frame: over IP it must be read first, and the hidden two go back as read
+    ps.device.set(vals[6]);ps.device_changed();pump(r);assert "통신 속도" not in shown() and "USB 통신 모드" not in shown()
+    n1=len(sentps);ps.pr_apply();pump(r);assert "먼저" in ps.status.cget("text") and len(sentps)==n1
+    realrd=d['_ps_pr_read'];d['_ps_pr_read']=lambda port,baud,usb=None:sentps[-1][2][6:] if len(sentps)>n1 else bytes([6,1,7,1,2,3,1,0,1,2,4])
+    ps.pr_read();assert pump(r,lambda:ps.job is None and ps.pr_count==11,1.5)
+    ps.vars["density"].set("8단계");ps.pr_apply();assert pump(r,lambda:ps.job is None and len(sentps)==n1+1,1.5)
+    assert sentps[-1][2]==bytes.fromhex("1f1b11121402 0801070102030100010204") and "통신 속도 → 그대로" in asked[-1][1],sentps[-1]
+    assert "다시 읽어 확인" in ps.status.cget("text"),ps.status.cget("text")
+    grab(r,"pset_wireless_pr");d['_ps_pr_read']=realrd;d['_ps_ip_check']=realck;del sentps[n0:]
+    d['_sw_bt_read'],d['_sw_wifi_read'],d['_sw_wifi_write']=realbt,realwf,realww;d['_SW_RESTART']=realrs
     r.found_printers=[];ps.conn.refresh();ps.conn.port.set("COM1");ps.conn.changed()
     # v14: BST PR-200 — read the 11 values, then everything goes out in one frame (1F 1B 11 12 14 02 …)
-    ps.device.set(vals[5]);ps.device_changed();pump(r)
+    ps.device.set(vals[6]);ps.device_changed();pump(r)
     assert ps.key()=="PR-200" and ps.conn.baud.get()=="9600" and ps.netbtn.winfo_ismapped() and "Wi-Fi" in ps.netbtn.cget("text")
     texts=[b.cget("text") for b in ps.buttons]
     assert texts==["현재 설정 읽기","설정 한 번에 저장","설정 초기화 (공장 값)"],texts
@@ -485,22 +598,27 @@ def verify(r):
     assert ps.conn.baud.get()=="9600" and "초기화" in asked[-1][0]
     d['_ps_pr_read']=realpr
     # v14: PR-200 블루투스·Wi-Fi option (PrinterTest V5.2C commands, send only)
+    # the default IP is a free one on this PC's network, 190..200; Wi-Fi and IP go out in one command, over a cable only
+    realfree=d['_sw_free_ips'];d['_sw_free_ips']=lambda:realfree([("LAN","192.168.0.5","192.168.0.1")],lambda ip:ip.endswith(".190"))
     ps.netbtn.invoke();pump(r)
-    nw=ps.netwin
-    assert nw.vars["name"].get()=="Printer001" and nw.vars["enc"].get()=="WPA2_AES_PSK" and "보내기만" in nw.head.cget("text")
+    nw=ps.netwin;assert nw.msg.cget("text"),"nothing said while looking"
+    assert pump(r,lambda:nw.finding is None and nw.vars["ip"].get()=="192.168.0.191",1.5),nw.vars["ip"].get()
+    assert nw.vars["name"].get()=="Printer001" and nw.vars["enc"].get()=="WPA2_AES_PSK" and "보내기만" in nw.hint.cget("text") and nw.vars["gateway"].get()=="192.168.0.1"
+    assert nw.win.winfo_height()<=r.winfo_height() and "192.168.0.191:9100" in nw.iptest.cget("text"),nw.win.winfo_height()
+    nw.vars["ip"].set("");nw.free_find(True);nw.vars["ip"].set("10.1.1.1");assert pump(r,lambda:nw.finding is None,1.5) and nw.vars["ip"].get()=="10.1.1.1"   # typed meanwhile: kept
     n0=len(sentps)
     nw.vars["name"].set("");nw.pr_bt();pump(r);assert "하나는" in nw.msg.cget("text") and len(sentps)==n0
     nw.vars["name"].set("POS-PR200");nw.vars["pin"].set("1234");nw.pr_bt()
     assert pump(r,lambda:ps.job is None and len(sentps)==n0+1,1.5)
     assert sentps[-1][2]==b"\x1f\x1b\x1fbts\r\nAT+NAMEPOS-PR200\r\nAT+PIN1234\r\n\r\n\x00\x00",sentps[-1]
-    nw.pr_wifi();pump(r);assert "SSID" in nw.msg.cget("text") and len(sentps)==n0+1
-    nw.vars["ssid"].set("StoreAP");nw.vars["key"].set("secret123");nw.pr_wifi()
-    assert pump(r,lambda:ps.job is None and len(sentps)==n0+2,1.5) and sentps[-1][2]==b"\x1f\x1b\x1f\xb3\x06StoreAP\x00secret123\x00"
-    nw.vars["ip"].set("192.168.0.60");nw.pr_ip1("ip")
-    assert pump(r,lambda:ps.job is None and len(sentps)==n0+3,1.5) and sentps[-1][2]==bytes.fromhex("1f1b1f22c0a8003c")
-    nw.vars["gateway"].set("192.168.0.1");nw.pr_all()
-    assert pump(r,lambda:ps.job is None and len(sentps)==n0+4,1.5)
+    nw.vars["ip"].set("192.168.0.60");nw.pr_all();pump(r);assert "SSID" in nw.msg.cget("text") and len(sentps)==n0+1
+    nw.vars["ssid"].set("StoreAP");nw.vars["key"].set("secret123");keep=ps.conn.port.get()
+    ps.conn.port.set("IP: 1.2.3.4:9100");nw.pr_all();pump(r);assert "USB로 꽂고" in nw.msg.cget("text") and len(sentps)==n0+1;ps.conn.port.set(keep)
+    nw.pr_all()
+    assert pump(r,lambda:ps.job is None and len(sentps)==n0+2,1.5) and ps.iptext.get()=="192.168.0.60"
     assert sentps[-1][2]==bytes.fromhex("1f1b1fb4c0a8003cffffff00c0a8000106")+b"StoreAP\x00secret123\x00",sentps[-1]
+    nw.pr_selftest();assert pump(r,lambda:ps.job is None and len(sentps)==n0+3,1.5) and sentps[-1][2]==b"\x1f\x1b\x1fg"
+    d['_sw_free_ips']=realfree
     nw.win.small=r.small;grab(nw.win,"pset_pr200net")
     nw.close();pump(r)
     # v14: "USB로 바로인식" — a USB printer (or COM port) that appears is picked at once, in 프린터 세팅 and 로고테스트
@@ -508,25 +626,29 @@ def verify(r):
     plug=[];coms=["COM1"]
     d['_pi_usb_list']=lambda:list(plug);d['_pi_active_coms']=lambda read=None:list(coms)
     for c in (ps.conn,lg.conn):c.poll(again=False);c.port.set("COM1")
-    plug.append(("TS400W (0525:A700)","\\\\?\\usb#vid_0525&pid_a700#x#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
+    plug.append(("TS400W","\\\\?\\usb#vid_0525&pid_a700#x#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
     for c in (ps.conn,lg.conn):c.poll(again=False)
-    assert ps.conn.port.get()=="USB: TS400W (0525:A700)" and lg.conn.port.get()=="USB: TS400W (0525:A700)",(ps.conn.port.get(),lg.conn.port.get())
+    assert ps.conn.port.get()=="USB: TS400W" and lg.conn.port.get()=="USB: TS400W",(ps.conn.port.get(),lg.conn.port.get())
     assert "새로 연결된" in ps.status.cget("text") and str(ps.conn.bauds.cget("state"))=="disabled"
     del plug[:];coms.append("COM7")
     ps.conn.poll(again=False)
     assert ps.conn.port.get()=="COM7" and "COM7" in ps.status.cget("text"),ps.conn.port.get()
     # choosing a Wi-Fi model with one USB printer plugged in picks it
-    plug.append(("PR-200 (1FC9:2016)","\\\\?\\usb#vid_1fc9&pid_2016#y#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
+    plug.append(("PR-200","\\\\?\\usb#vid_1fc9&pid_2016#y#{28d78fad-5a12-11d1-ae5b-0000f803a8c2}"))
     ps.conn.poll(again=False);ps.conn.port.set("COM1");ps.conn.changed()
-    ps.device.set(vals[2]);ps.device_changed();pump(r)
-    assert ps.conn.port.get()=="USB: PR-200 (1FC9:2016)" and "USB로 연결된" in ps.status.cget("text")
+    ps.device.set(vals[4]);ps.device_changed();pump(r)
+    assert ps.conn.port.get()=="USB: PR-200" and "USB로 연결된" in ps.status.cget("text")
+    # v14: the USB printer is an entry of the port list; there is no separate box or 찾기 for it
+    vals2=list(ps.conn.ports.cget("values"))
+    assert vals2[vals2.index("── USB 프린터 ──")+1:][:2]==["USB: 연결된 프린터 (자동)","USB: PR-200"] and str(ps.conn.bauds.cget("state"))=="disabled"
+    grab(r,"pset_usb")
     del plug[:];del coms[1:]
     for c in (ps.conn,lg.conn):c.poll(again=False);c.port.set("COM1");c.changed()
     d['_pi_usb_list'],d['_pi_active_coms']=realul,realac
     for c in (ps.conn,lg.conn):c.seen=None;c.poll(again=False)
-    ps.device.set(vals[5]);ps.device_changed();pump(r)
-    del sentps[3:]
     ps.device.set(vals[6]);ps.device_changed();pump(r)
+    del sentps[3:]
+    ps.device.set(vals[7]);ps.device_changed();pump(r)
     assert not ps.netbtn.winfo_ismapped()
     assert ps.device.get()==d['_PS_DEVICES']["SPP-300"]["name"] and ps.key()=="SPP-300"
     lgv=list(lg.devices.cget("values"))
@@ -624,7 +746,8 @@ def verify(r):
     vals=list(ps.conn.ports.cget("values"))
     assert vals[:4]==["── COM 포트 ──","COM1","COM3","COM12"] and "COM2" not in vals,vals
     assert vals.index("── 프린터 드라이버 ──")<vals.index("드라이버: CPP3000 Printer")<vals.index("── IP 프린터 ──")<vals.index("IP: 192.168.0.77:15000"),vals
-    assert "── USB 프린터 ──" not in vals                  # an empty group has no heading
+    assert vals[4:6]==["── USB 프린터 ──","USB: 연결된 프린터 (자동)"],vals      # fixed: there without a USB printer too
+    assert app.printer.all.cget("text")=="전체 테스트"
     ps.conn.port.set("── IP 프린터 ──");ps.conn.picked()
     assert ps.conn.port.get()==vals[vals.index("── IP 프린터 ──")+1] and str(ps.conn.bauds.cget("state"))=="disabled"
     ps.conn.port.set("── COM 포트 ──");ps.conn.picked()

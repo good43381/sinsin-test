@@ -28,8 +28,8 @@ class _UIShell:
         nav.pack(side="right",fill="y",padx=(0,10))
         for i,name in enumerate(("프린터","장비확인","디스크","임시파일 정리")):
             f=_ui_frame(nav)
-            f.pack(side="left",fill="y",padx=2)
-            b=_ui_button(f,name,lambda i=i:self.select(i),"plain",15,pady=5,padx=0,width=10 if _UI_SHORT else 11)
+            f.pack(side="left",fill="y",padx=1)
+            b=_ui_button(f,name,lambda i=i:self.select(i),"plain",15,pady=7,padx=14 if _UI_SHORT else 18)
             line=_ui_frame(f,"white",height=3)
             line.pack(side="bottom",fill="x")
             b.pack(fill="both",expand=True)

@@ -64,7 +64,7 @@ V10="dc8cb9461e79cd3cc9fab42c12948ec3302ea45578f770a81a43ab7d06fe0568"  # v10: U
 V11="e046a5465837dfa7648ee44452fba5ce7e9c230d21b76063391aa7017cb25bbf"  # v11 final: 로고테스트(프린터 선택), 프린터 세팅, USB 직접, PC 이름, SPP-300 메모리 스위치 (32-bit, all PCs)
 V12="31e3d3c0d4b5bb6a08da34654dc5e2804611e41342caf6d886714cbea2fa1b66"  # v12 final: CPP3000 딥스위치 켜기 값 77로 고침 (32-bit, all PCs)
 V13="f05bbbe49d1ec2f7a6a39f585cd4cf364dcf7c635168d0b6972f4468f3379d9b"  # v13 test build: 프린터 드라이버(RAW) + EPSON EU-m30 로고(NV 그래픽)·세팅, 장비 데이터 v13 (32-bit, all PCs)
-V14="147e46d7fe46f71ad36c696d4b62b570be1b452841fa5b917c153bb097f1bf4c"  # v14 test build: EU-m30 자동 로고 (FS ( E), 프린터 목록 일반·키오스크, IP 프린터 찾기 9100·5000·15000 (32-bit, all PCs), EU-m30 상태·핸드셰이크·키 코드, COM 10번째 칸 포트 지정, CPP3000 설정 앞 ESC @, 포트 목록 활성 COM·드라이버 묶음, 세팅 스크롤바 넘칠 때만, 장비 목록 더블클릭 자세히·출처 사용자 말 숨김, 포트 지정 두 칸(COM9 자리)·속도 상자·드라이버 이름·출력 테스트, 세우 TS400B 블루투스·TS400W Wi-Fi 설정, BST PR-200 설정, PR-200 블루투스·Wi-Fi, USB 바로 고르기, TS400W 이 IP로 연결
+V14="0208837df72049c595d5918a747e2239c70922cd34545f59958c82db04e9edad"  # v14 test build: EU-m30 자동 로고 (FS ( E), 프린터 목록 일반·키오스크, IP 프린터 찾기 9100·5000·15000 (32-bit, all PCs), EU-m30 상태·핸드셰이크·키 코드, COM 10번째 칸 포트 지정, CPP3000 설정 앞 ESC @, 포트 목록 활성 COM·드라이버 묶음, 세팅 스크롤바 넘칠 때만, 장비 목록 더블클릭 자세히·출처 사용자 말 숨김, 포트 지정 두 칸(COM9 자리)·속도 상자·드라이버 이름·출력 테스트, 세우 TS400B 블루투스·TS400W Wi-Fi 설정, BST PR-200 설정, PR-200 블루투스·Wi-Fi, USB 바로 고르기, TS400W 이 IP로 연결
 BASE_NAME="신신엠앤씨_프린터_터치패널테스트_나무로고.exe"
 NAME="신신엠엔씨-테스트.exe"
 

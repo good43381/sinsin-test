@@ -351,7 +351,16 @@ class _UILogo:
         self.last_device=self.device.get()
         self.devices.bind("<<ComboboxSelected>>",lambda e:self.device_changed())
         r+=1
-        self.open=_ui_button(left,"그림 파일 열기",self.pick,"navy",13,padx=8,pady=3)
+        # v14 (UI): the connection comes right under the printer, in the same place as on 프린터 세팅
+        self.conn=_PSConn(self,left,root,r)
+        r+=2
+        self.port,self.baud=self.conn.port,self.conn.baud
+        self.devnote=_ui_label(left,"",12,False,_DS_NOTE)
+        self.devnote.grid(row=r,column=1,sticky="w")
+        r+=1
+        _ui_frame(left,_DS_RULE,height=1).grid(row=r,column=0,columnspan=2,sticky="ew",pady=(3,5) if _UI_SHORT else (5,9))
+        r+=1
+        self.open=_ui_button(left,"그림 파일 열기",self.pick,"navy",14,padx=8,pady=4)
         self.open.grid(row=r,column=0,columnspan=2,sticky="ew")
         r+=1
         self.fileinfo=_ui_label(left,"PNG · JPG · BMP · GIF",12,False,_DS_NOTE)
@@ -378,11 +387,11 @@ class _UILogo:
         def slider(text,lo,hi,step,var,unit):
             y=row(text)
             box=_ui_frame(left)
-            box.grid(row=y,column=1,sticky="ew",pady=2)
+            box.grid(row=y,column=1,sticky="ew",pady=3 if _UI_SHORT else 5)
             box.columnconfigure(0,weight=1)
             sc=_ds_tk.Scale(box,from_=lo,to=hi,resolution=step,orient="horizontal",variable=var,showvalue=0,
                 bg=_DS_ACC,activebackground="#0A524E",troughcolor="#E1E9EE",highlightthickness=0,bd=0,
-                width=12,sliderlength=20,sliderrelief="flat",cursor="hand2",command=lambda v:self.later())
+                width=14 if _UI_SHORT else 16,sliderlength=26,sliderrelief="flat",cursor="hand2",command=lambda v:self.later())
             sc.grid(row=0,column=0,sticky="ew")
             val=_ui_label(box,"",12,True,_DS_INK,width=6,anchor="e")
             val.grid(row=0,column=1,padx=(6,0))
@@ -394,14 +403,6 @@ class _UILogo:
         self.dith=_ds_tk.Checkbutton(left,text="사진은 점 무늬로 (디더링)",variable=self.dither,command=self.later,
             bg=_UI_WHITE,fg=_DS_INK,activebackground=_UI_WHITE,selectcolor="white",font=_ui_font(13),bd=0,highlightthickness=0)
         self.dith.grid(row=r,column=0,columnspan=2,sticky="w",pady=(0,1) if _UI_SHORT else (2,4))
-        r+=1
-        _ui_frame(left,_DS_RULE,height=1).grid(row=r,column=0,columnspan=2,sticky="ew",pady=2 if _UI_SHORT else 4)
-        r+=1
-        self.conn=_PSConn(self,left,root,r)
-        r+=2
-        self.port,self.baud=self.conn.port,self.conn.baud
-        self.devnote=_ui_label(left,"",12,False,_DS_NOTE)
-        self.devnote.grid(row=r,column=0,columnspan=2,sticky="w",pady=(2,0))
         r+=1
         right=_ui_card(body,16)
         right.grid(row=0,column=1,sticky="nsew",padx=(gutter//2,0))
@@ -417,15 +418,15 @@ class _UILogo:
         self.canvas.bind("<Configure>",lambda e:self.draw())
         acts=_ui_frame(page)
         acts.grid(row=2,column=0,sticky="ew",pady=(gutter,0))
-        for i in range(4):acts.columnconfigure(i,weight=1,uniform="logoact")
-        self.once=_ui_button(acts,"저장 없이 한 번 출력",self.print_once,"soft",13,padx=4)
+        for i,wide in enumerate((3,3,3,2)):acts.columnconfigure(i,weight=wide,uniform="logoact")
+        self.once=_ui_button(acts,"저장 없이 한 번 출력",self.print_once,"soft",14,padx=4)
         self.once.grid(row=0,column=0,sticky="ew",padx=(0,4))
-        self.store=_ui_button(acts,"프린터에 로고 저장",self.save,"primary",13,padx=4)
+        self.store=_ui_button(acts,"프린터에 로고 저장",self.save,"primary",14,padx=4)
         self.store.grid(row=0,column=1,sticky="ew",padx=4)
-        self.nvprint=_ui_button(acts,"저장된 로고 출력",self.print_nv,"soft",13,padx=4)
+        self.nvprint=_ui_button(acts,"저장된 로고 출력",self.print_nv,"soft",14,padx=4)
         self.nvprint.grid(row=0,column=2,sticky="ew",padx=4)
-        self.clearbtn=_ui_button(acts,"저장된 로고 지우기",self.clear,"stop",13,padx=4)
-        self.clearbtn.grid(row=0,column=3,sticky="ew",padx=(4,0))
+        self.clearbtn=_ui_button(acts,"저장된 로고 지우기",self.clear,"danger",13,padx=4)      # v14 (UI): apart, and not as loud as 저장
+        self.clearbtn.grid(row=0,column=3,sticky="nsew",padx=(18,0))
         self.status=_ui_label(page,"그림 파일을 열면 프린터에 찍힐 모양을 미리 보여 드립니다.",13,False,_DS_NOTE,wraplength=740)
         self.status.grid(row=3,column=0,sticky="ew",pady=(7,0))
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=max(150,e.width-5)))
@@ -651,15 +652,15 @@ def _lg_subnav(pages,active,goto):
         first=old[0] if old else None
         if first is not None and isinstance(first,_ds_tk.Label) and first.cget("text") in ("프린터 테스트","로고테스트","프린터 세팅"):
             first.destroy()
-        box=_ui_frame(title)
+        box=_ui_frame(title,"#DDE6EB",padx=3,pady=3)          # v14 (UI): one strip of real tabs, big enough for a finger
         kids=[w for w in title.winfo_children() if w is not box and w.winfo_manager()=="pack"]   # v14: skip hidden ones (키 코드)
         box.pack(side="left",before=kids[0]) if kids else box.pack(side="left")
         for i,name in enumerate(("프린터 테스트","로고테스트","프린터 세팅")):
-            if i:_ui_frame(box,_DS_RULE,width=2).pack(side="left",fill="y",padx=(14,14),pady=6)
             on=i==k
-            lab=_ui_label(box,name,20 if _UI_SHORT else 23,True,_DS_INK if on else "#9AA9B4",cursor="" if on else "hand2")
+            lab=_ui_label(box,name,16 if _UI_SHORT else 18,True,_DS_ACC if on else _DS_FG,bg=_UI_WHITE if on else "#DDE6EB",
+                          padx=18,pady=5 if _UI_SHORT else 7,cursor="" if on else "hand2")
             lab.pack(side="left")
             if not on:
                 lab.bind("<Button-1>",lambda e,i=i:goto(i))
-                lab.bind("<Enter>",lambda e,l=lab:l.configure(fg=_DS_ACC))
-                lab.bind("<Leave>",lambda e,l=lab:l.configure(fg="#9AA9B4"))
+                lab.bind("<Enter>",lambda e,l=lab:l.configure(bg="#EDF3F5"))
+                lab.bind("<Leave>",lambda e,l=lab:l.configure(bg="#DDE6EB"))

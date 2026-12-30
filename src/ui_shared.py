@@ -22,18 +22,32 @@ def _ui_label(parent,text="",size=14,bold=False,fg=_DS_INK,**kw):
     opt.update(kw)
     return _ds_tk.Label(parent,text=text,**opt)
 
+_UI_OFF="#DFE6EA"          # v14: a filled button that cannot be pressed now is grey, not a paler green or navy
+class _UIButton(_ds_tk.Button):
+    """A Tk button whose filled colour goes grey while it is disabled (whoever sets the state)."""
+    fill=None
+    words={}                    # {text the program behind sets: text to show}
+    def configure(self,cnf=None,**kw):
+        if kw.get("text") in self.words:kw["text"]=self.words[kw["text"]]
+        state=kw.get("state",cnf.get("state") if isinstance(cnf,dict) else None)
+        if self.fill and state is not None:kw.setdefault("bg",_UI_OFF if str(state)=="disabled" else self.fill)
+        return super().configure(cnf,**kw)
+    config=configure
+
 def _ui_button(parent,text,callback,kind="soft",size=14,**kw):
     bg,fg,hover={"primary":(_DS_ACC,"#FFFFFF","#0A524E"),
         "navy":(_DS_INK,"#FFFFFF","#233F57"),
         "soft":("#E9EFF3",_DS_FG,"#DCE6EC"),
         "plain":(parent.cget("bg"),_DS_ACC,"#E3EFED"),
-        "stop":("#BA473E","#FFFFFF","#A53E36")}[kind]
+        "stop":("#BA473E","#FFFFFF","#A53E36"),
+        "danger":("#FBEBE9",_UI_WARN,"#F5D8D5")}[kind]          # v14: a deleting action beside everyday ones
     opts=dict(bg=bg,fg=fg,activeforeground=fg,activebackground=hover,disabledforeground="#92A1AC",
         highlightbackground=bg,highlightcolor="#57ACA5",highlightthickness=0,bd=0,
         relief="flat",overrelief="flat",cursor="hand2",padx=13,pady=5 if _UI_SHORT else 8,
         font=_ui_font(size,True),command=callback,text=text,takefocus=True)
     opts.update(kw)
-    obj=_ds_tk.Button(parent,**opts)
+    obj=_UIButton(parent,**opts)
+    if kind in ("primary","navy","stop"):obj.fill=opts["bg"]
     obj.bind("<Return>",lambda ev:obj.invoke())
     return obj
 
@@ -42,6 +56,12 @@ def _ui_style(root):
     if "clam" in style.theme_names():style.theme_use("clam")
     style.configure("SS.Treeview",background="white",fieldbackground="white",foreground=_DS_INK,
         font=_ui_font(13),rowheight=29 if _UI_SHORT else 34,borderwidth=0,relief="flat",lightcolor="white",darkcolor="white")
+    try:style.layout("SS.Treeview",[("Treeview.treearea",{"sticky":"nswe"})])          # v14: no black frame
+    except _ds_tk.TclError:pass
+    # v14: the wheel over a closed list box changed its value (and so a printer setting) while the page was scrolled
+    for seq in ("<MouseWheel>","<Shift-MouseWheel>","<Button-4>","<Button-5>"):
+        try:root.unbind_class("TCombobox",seq)
+        except _ds_tk.TclError:pass
     style.map("SS.Treeview",background=[("selected","#DBF1EA")],foreground=[("selected","#0C504C")])
     style.configure("SS.Treeview.Heading",font=_ui_font(13,True),background="#EEF3F6",foreground=_DS_NOTE,
         padding=(6,4),borderwidth=0,relief="flat",lightcolor="#EEF3F6",darkcolor="#EEF3F6")
@@ -66,7 +86,7 @@ def _ui_style(root):
     try:style.layout("SSBare.Vertical.TScrollbar",[("Vertical.Scrollbar.trough",{"sticky":"ns","children":[
                     ("Vertical.Scrollbar.thumb",{"expand":"1","sticky":"nswe"})]})])
     except _ds_tk.TclError:pass
-    root.option_add("*TCombobox*Listbox.font",_ui_font(14))
+    root.option_add("*TCombobox*Listbox.font",_ui_font(15))
     return style
 
 def _ui_page(parent,heading):
@@ -81,6 +101,13 @@ def _ui_combo(parent,values,**kw):
     return _ds_ttk.Combobox(parent,values=tuple(values),font=_ui_font(14),style="SS.TCombobox",
                             state="readonly",**kw)
 
+def _ui_autobar(bar,show,hide):
+    """v14: a scroll command for a text box or table that shows its bar only while there is something to scroll."""
+    def moved(a,b):
+        bar.set(a,b)
+        (hide if float(a)<=0 and float(b)>=1 else show)()
+    return moved
+
 def _ui_table(parent,cols,tree=False):
     panel=_ui_frame(parent,"white")
     panel.columnconfigure(0,weight=1)
@@ -91,10 +118,10 @@ def _ui_table(parent,cols,tree=False):
         table.heading(key,text=name,anchor=align)
         table.column(key,width=w,minwidth=35,stretch=expand,anchor=align)
     sb=_ds_ttk.Scrollbar(panel,orient="vertical",command=table.yview,style="SS.Vertical.TScrollbar")
-    table.configure(yscrollcommand=sb.set)
+    table.configure(yscrollcommand=_ui_autobar(sb,sb.grid,sb.grid_remove))
     table.tag_configure("zebra",background="#F7F9FA")
     table.grid(row=0,column=0,sticky="nsew")
-    sb.grid(row=0,column=1,sticky="ns")
+    sb.grid(row=0,column=1,sticky="ns");sb.grid_remove()
     return panel,table
 
 def _ui_fit(widget,value,font,pixels,middle=False):

@@ -245,11 +245,12 @@ class EpsonEUm30(unittest.TestCase):
     def test_groups(self):
         menu=ctx["_ps_menu"]()
         self.assertEqual(menu[0],"── 일반 프린터 ──")
-        self.assertEqual(menu[1:5],[self.D[k]["name"] for k in ("TS","TS400B","TS400W","CPP3000")])
-        self.assertEqual(menu[1:5],["세우 SLK-TS100 · TS400","세우 SLK-TS400B (블루투스)","세우 SLK-TS400W (Wi-Fi)","CPP3000"])
-        self.assertEqual(menu[5],"BST PR-200")
-        self.assertEqual(menu[6],"── 키오스크 프린터 ──")
-        self.assertEqual(menu[7:],["K1 키오스크 (빅솔론 SPP-300)","T4 · T6 (SCP-380CII)","PS20 키오스크 (EPSON EU-m30)"])
+        self.assertEqual(menu[1:3],[self.D[k]["name"] for k in ("TS","CPP3000")])
+        self.assertEqual(menu[3],"── 네트워크 프린터 ──")
+        self.assertEqual(menu[4:7],[self.D[k]["name"] for k in ("TS400B","TS400W","PR-200")])
+        self.assertEqual(menu[6],"BST PR-200 (Wi-Fi·블루투스)")
+        self.assertEqual(menu[7],"── 키오스크 프린터 ──")
+        self.assertEqual(menu[8:],["K1 키오스크 (빅솔론 SPP-300)","T4 · T6 (SCP-380CII)","PS20 키오스크 (EPSON EU-m30)"])
         class Var:
             def __init__(self,v):self.v=v
             def get(self):return self.v

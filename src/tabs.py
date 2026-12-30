@@ -32,10 +32,10 @@ class _UIPrinter(_UIQuickPrint):
             bg=row.cget("bg"),fg=_DS_INK,activebackground=row.cget("bg"),activeforeground=_DS_ACC,selectcolor="white",
             font=_ui_font(13,True),bd=0,highlightthickness=0,padx=4,pady=2,cursor="hand2")
         self.drawer.pack(side="left",padx=(12,0))
-        self.renew=_ui_button(row,"새로고침",root.refresh_ports,"plain",13,padx=4,pady=2)
+        self.renew=_ui_button(row,"새로고침",root.refresh_ports,"soft",13,padx=10,pady=3)
         self.renew.pack(side="right")
-        _ui_label(serial,"포트 아래 9600을 누르면 해당 속도로 1장만 출력합니다.",13,False,_DS_NOTE,
-                  wraplength=378).grid(row=1,column=0,sticky="w",pady=(1,3))
+        _ui_label(serial,"초록색은 연결된 포트입니다. 아래 9600을 누르면 1장 출력합니다.",13,False,_DS_NOTE,
+                  wraplength=430).grid(row=1,column=0,sticky="w",pady=(1,3))
         grid=_ui_frame(serial)
         grid.grid(row=2,column=0,sticky="nsew",pady=2)
         for i in range(5):grid.columnconfigure(i,weight=1,uniform="ports")
@@ -71,18 +71,18 @@ class _UIPrinter(_UIQuickPrint):
                     font=_ui_font(12,True),style="SSSmall.TCombobox",width=1,justify="center")
                 self.speedbox.grid(row=0,column=0,sticky="nsew",padx=(0,3))
                 self.speedbox.bind("<<ComboboxSelected>>",lambda e:self.custom_speed())
-                send=_ui_button(low,"출력 테스트",self.test_custom,"soft",12,padx=1,pady=0 if _UI_SHORT else 2,width=1)
+                send=_ui_button(low,"출력 테스트",self.test_custom,"soft",13,padx=1,pady=2 if _UI_SHORT else 4,width=1)
                 send.configure(bg="#E4F2EF",fg=_DS_ACC,activebackground="#CBE6E0")
                 send.grid(row=0,column=1,sticky="nsew",padx=(3,0))
                 self.speed_buttons["지정"]=send
                 pick=_ui_frame(cell,"#C9D6DE");pick.pack(fill="both",expand=True)
-                self.custombtn=_ds_tk.Button(pick,text="포트 지정\n"+_cp_label(self.custom_target),command=self.pick_custom,font=_ui_font(11,True),width=1,
+                self.custombtn=_ds_tk.Button(pick,text="포트 지정\n"+_cp_label(self.custom_target),command=self.pick_custom,font=_ui_font(13,True),width=1,
                     bg="#F4EEDD",fg="#6B4E00",activebackground="#EADFC2",bd=0,highlightthickness=0,relief="flat",cursor="hand2",
                     pady=0,padx=0)
                 self.custombtn.pack(fill="both",expand=True,padx=2,pady=2)
                 continue
-            quick=_ui_button(cell,"9600",lambda port=port:self.test_9600(port),"soft",12,
-                             padx=1,pady=0 if _UI_SHORT else 2,width=1)
+            quick=_ui_button(cell,"9600",lambda port=port:self.test_9600(port),"soft",13,
+                             padx=1,pady=2 if _UI_SHORT else 4,width=1)
             quick.configure(bg="#E4F2EF",fg=_DS_ACC,activebackground="#CBE6E0")
             quick.pack(side="bottom",fill="x",padx=2,pady=(1,0))
             self.speed_buttons[port]=quick
@@ -102,19 +102,21 @@ class _UIPrinter(_UIQuickPrint):
         actions.columnconfigure(1,weight=1,uniform="print")
         self.test=_ui_button(actions,"선택 포트 테스트",lambda:self.normal_print(root.start_test),"primary",padx=4)
         self.test.grid(row=0,column=0,sticky="ew",padx=(0,4))
-        self.all=_ui_button(actions,"COM1~COM10 전체 테스트",lambda:self.normal_print(root.start_all_test),"soft",13,padx=3)
-        self.all.grid(row=0,column=1,sticky="ew",padx=(4,0))
+        self.all=_ui_button(actions,"전체 테스트",lambda:self.normal_print(root.start_all_test),"soft",13,padx=3)
+        # v14 (user's request "전체 테스트 앞에 com1~com10 문구 지워주고"): the program behind writes its own text back after a run
+        self.all.words={"COM1~COM10 전체 테스트":"전체 테스트"}
+        self.all.grid(row=0,column=1,sticky="nsew",padx=(4,0))
         ip=_ui_card(top,18)
         ip.grid(row=0,column=1,sticky="nsew",padx=(gutter//2,0))
         ip.columnconfigure(0,weight=1)
         ip.rowconfigure(2,weight=1)
         _ui_label(ip,"IP 프린터",17,True).grid(row=0,column=0,sticky="w",pady=(2,0))
         # v14 (user's request): look for printers on this PC's network (port 9100) and fill the IP field
-        self.scanbtn=_ui_button(ip,"IP 프린터 찾기",self.ip_scan,"soft",12,padx=6,pady=1)
-        self.scanbtn.grid(row=0,column=0,sticky="e",pady=(2,0))
-        _ui_label(ip,"예시  192.168.0.100   ·   기본 포트 9100",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",pady=(5,8 if not _UI_SHORT else 4))
+        self.scanbtn=_ui_button(ip,"IP 프린터 찾기",self.ip_scan,"soft",13)      # v14 (UI): as large as the test button, above it
+        self.scanbtn.grid(row=3,column=0,sticky="ew")
+        _ui_label(ip,"예시  192.168.0.100   ·   기본 포트 9100",13,False,_DS_NOTE).grid(row=1,column=0,sticky="w",pady=(5,14 if not _UI_SHORT else 9))
         entries=_ui_frame(ip)
-        entries.grid(row=2,column=0,sticky="ew")
+        entries.grid(row=2,column=0,sticky="new")
         entries.columnconfigure(0,weight=1)
         for col,txt in enumerate(("IP 주소","포트")):
             _ui_label(entries,txt,13,True).grid(row=0,column=col,sticky="w",pady=(0,5))
@@ -133,7 +135,7 @@ class _UIPrinter(_UIQuickPrint):
         self.custom.trace_add("write",lambda *a:self.custom.get() and root.ip_port.get()!=_UI_CUSTOM and root.ip_port.set(_UI_CUSTOM))
         self.port.bind("<<ComboboxSelected>>",self.port_pick)
         self.iptest=_ui_button(ip,"IP 출력 테스트",self.ip_print,"primary")
-        self.iptest.grid(row=3,column=0,sticky="ew",pady=(6 if _UI_SHORT else 9,0))
+        self.iptest.grid(row=4,column=0,sticky="ew",pady=(6 if _UI_SHORT else 9,0))
         result=_ui_card(page,16)
         result.grid(row=2,column=0,sticky="nsew",pady=(gutter,0))
         result.columnconfigure(0,weight=1)
@@ -141,22 +143,25 @@ class _UIPrinter(_UIQuickPrint):
         bar=_ui_frame(result)
         bar.grid(row=0,column=0,sticky="ew")
         # v9: 장치 관리자 in the middle; this PC's IP and the firewall state (read only) on the right.
-        bar.columnconfigure(0,weight=1,uniform="bar")
-        bar.columnconfigure(2,weight=1,uniform="bar")
+        # v14 (UI): exactly in the middle while there is room; a long PC name moves the button instead of running over it
+        def middle(e=None):
+            room=bar.winfo_width()>=2*net.winfo_reqwidth()+self.devices.winfo_reqwidth()+20
+            for i in (0,2):bar.columnconfigure(i,weight=1 if room or i==0 else 0,uniform="bar" if room else "")
         _ui_label(bar,"테스트 결과",16,True).grid(row=0,column=0,sticky="w")
-        self.devices=_ui_button(bar,"장치 관리자",lambda:root.open_device_manager(),"plain",13,padx=3,pady=2)
-        self.devices.grid(row=0,column=1)
+        self.devices=_ui_button(bar,"장치 관리자",lambda:root.open_device_manager(),"soft",13,padx=10,pady=3)
+        self.devices.grid(row=0,column=1,padx=8)
         net=_ui_frame(bar)
         net.grid(row=0,column=2,sticky="e")
-        self.fwlabel=_ui_label(net,"방화벽 확인 중",11,True,_DS_NOTE,cursor="hand2")
+        bar.bind("<Configure>",middle);net.bind("<Configure>",middle)
+        self.fwlabel=_ui_label(net,"방화벽 확인 중",12,True,_DS_NOTE,cursor="hand2")
         self.fwlabel.pack(side="right")
-        self.iplabel=_ui_label(net,"확인 중",11,True,_DS_INK,cursor="hand2")
+        self.iplabel=_ui_label(net,"확인 중",12,True,_DS_INK,cursor="hand2")
         self.iplabel.pack(side="right",padx=(0,8))
         # v11 (user's request): "PC 이름/IP", then this computer's name, then its IP, in that order
         self.pcname=""
-        self.namelabel=_ui_label(net,"",11,True,_DS_ACC,cursor="hand2")
+        self.namelabel=_ui_label(net,"",12,True,_DS_ACC,cursor="hand2")
         self.namelabel.pack(side="right",padx=(0,5))
-        self.nametitle=_ui_label(net,"PC 이름/IP",11,True,_DS_NOTE,cursor="hand2")
+        self.nametitle=_ui_label(net,"PC 이름/IP",12,True,_DS_NOTE,cursor="hand2")
         self.nametitle.pack(side="right",padx=(0,5))
         for w in (self.nametitle,self.namelabel,self.iplabel,self.fwlabel):w.bind("<Button-1>",lambda e:self.net_detail())
         self.net=([],{})
@@ -167,9 +172,10 @@ class _UIPrinter(_UIQuickPrint):
         self.log=_ds_tk.Text(box,bg="#F1F7F6",fg="#104F4E",font=_ui_font(14,True),bd=0,
                 highlightthickness=0,wrap="word",height=2,width=5,padx=10,pady=5,state="disabled")
         scroll=_ds_ttk.Scrollbar(box,command=self.log.yview,style="SS.Vertical.TScrollbar")
-        self.log.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right",fill="y")
-        self.log.pack(side="left",fill="both",expand=True)
+        self.log.configure(yscrollcommand=_ui_autobar(scroll,scroll.grid,scroll.grid_remove))
+        box.columnconfigure(0,weight=1);box.rowconfigure(0,weight=1)
+        self.log.grid(row=0,column=0,sticky="nsew")
+        scroll.grid(row=0,column=1,sticky="ns");scroll.grid_remove()
         self.show_result()
         self.status.bind("<Configure>",lambda e:self.status.configure(wraplength=max(150,e.width-5)))
         _ui_label(page,"전송 결과와 실제 출력이 다를 수 있습니다. 영수증에서 출력 상태를 확인해 주세요.",
@@ -216,7 +222,7 @@ class _UIPrinter(_UIQuickPrint):
             for b in (self.test,self.all,self.iptest,self.drawer,self.custombtn):b.configure(state="normal")
             self.speed_buttons["지정"].configure(text="출력 테스트")
             if job.error:
-                r.status_text.set("포트·드라이버와 다른 프로그램의 사용 여부를 확인해 주세요.")
+                r.status_text.set("포트·USB·드라이버와 다른 프로그램의 사용 여부를 확인해 주세요.")
                 r.result_text.set(where+"   전송 실패\n"+job.error)
             else:
                 r.status_text.set("프린터에서 영수증이 정상적으로 나왔는지 확인해 주세요.")
@@ -279,6 +285,10 @@ class _UIPrinter(_UIQuickPrint):
         r.test_button,r.all_test_button,r.ip_test_button=self.test,self.all,self.iptest
         r.cash_drawer_check,r.port_buttons=self.drawer,self.buttons
         r.result_text.trace_add("write",self.show_result)
+        def shorter(*_):
+            text=r.status_text.get()
+            if "COM1~COM10 전체 테스트" in text:r.status_text.set(text.replace("COM1~COM10 전체 테스트","전체 테스트"))
+        r.status_text.trace_add("write",shorter)
         r.selected_port.trace_add("write",self.select_update)
         try:r.refresh_ports()
         except Exception as exc:r.status_text.set("포트 새로고침 오류  "+str(exc))
