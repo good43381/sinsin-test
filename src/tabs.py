@@ -102,7 +102,7 @@ class _UIPrinter(_UIQuickPrint):
         actions.columnconfigure(1,weight=1,uniform="print")
         self.test=_ui_button(actions,"선택 포트 테스트",lambda:self.normal_print(root.start_test),"primary",padx=4)
         self.test.grid(row=0,column=0,sticky="ew",padx=(0,4))
-        self.all=_ui_button(actions,"COM1~COM10 전체 테스트",lambda:self.normal_print(root.start_all_test),"soft",13,padx=3)
+        self.all=_ui_button(actions,"전체 테스트",lambda:self.normal_print(root.start_all_test),"soft",13,padx=3)
         self.all.grid(row=0,column=1,sticky="ew",padx=(4,0))
         ip=_ui_card(top,18)
         ip.grid(row=0,column=1,sticky="nsew",padx=(gutter//2,0))
